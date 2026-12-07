@@ -693,6 +693,23 @@ function Quest.resolveTarget()
 	return nil, objText
 end
 
+local function findAdjacentWarp(mapName, tx, ty)
+	local md = getMapEntry(mapName)
+	if not md then return nil end
+	for _, list in ipairs({ md.warps, md.exits }) do
+		if type(list) == "table" then
+			for _, w in ipairs(list) do
+				if type(w) == "table" and w.to and w.x and w.y then
+					if math.abs(tonumber(w.x) - tx) + math.abs(tonumber(w.y) - ty) <= 1 then
+						return w
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 function Quest.walkToTarget()
 	local G = Mod.Save and Mod.Save.G
 	if not G or G.inBattle then return false, "In battle / busy" end
@@ -701,7 +718,6 @@ function Quest.walkToTarget()
 
 	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
 	if curMap and tgt.map and curMap ~= tgt.map then
-		-- Different map: warp to destination map first, then walk to target
 		return Quest.teleportToTarget()
 	end
 
@@ -710,34 +726,34 @@ function Quest.walkToTarget()
 	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 	if not hrp or not hum then return Quest.teleportToTarget() end
 
-	-- Try finding 3D NPC model or ObjectiveHUD arrow in Workspace
 	local destPos: Vector3? = nil
 	if tgt.npc then
 		local npcKey = tostring(tgt.npc):lower()
 		for _, d in ipairs(workspace:GetDescendants()) do
 			if (d:IsA("Model") or d:IsA("BasePart")) and d.Name:lower():find(npcKey, 1, true) then
 				local p = d:IsA("Model") and d:GetPivot().Position or (d :: BasePart).Position
-				if (p - hrp.Position).Magnitude < 600 then
-					destPos = p
-					break
-				end
+				if (p - hrp.Position).Magnitude < 600 then destPos = p break end
 			end
 		end
 	end
-
-	-- Fallback: compute tile offset relative to player's current grid location (G.location.x, G.location.y)
 	if not destPos and G.location and G.location.x and G.location.y then
 		local tileStuds = 4
-		local dx = (tgt.x - tonumber(G.location.x)) * tileStuds
-		local dz = (tgt.y - tonumber(G.location.y)) * tileStuds
-		destPos = hrp.Position + Vector3.new(dx, 0, dz)
+		destPos = hrp.Position + Vector3.new((tgt.x - tonumber(G.location.x)) * tileStuds, 0, (tgt.y - tonumber(G.location.y)) * tileStuds)
 	end
 
 	if destPos then
 		local dist = (destPos - hrp.Position).Magnitude
 		if dist <= 7 then
+			if not tgt.isNpc then
+				local w = findAdjacentWarp(tgt.map, tgt.x, tgt.y)
+				if w and Mod.Overworld and Mod.Overworld.load then
+					pcall(Mod.Overworld.load, w.to, tonumber(w.tx) or 5, tonumber(w.ty) or 5, w.dir or "up")
+					State.lastQuestTp = os.clock()
+					return true, "Entered portal → " .. tostring(w.to)
+				end
+			end
 			if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
-			return true, string.format("Reached %s — talking!", tostring(tgt.npc or tgt.map))
+			return true, string.format("Reached %s — interacting!", tostring(tgt.npc or tgt.map))
 		end
 		hum:MoveTo(destPos)
 		return true, string.format("Walking → %s (%.0f studs)", tostring(tgt.npc or tgt.map), dist)
@@ -750,6 +766,18 @@ function Quest.teleportToTarget()
 	if not G or G.inBattle or not Mod.Overworld or not Mod.Overworld.load then return false, "In battle / busy" end
 	local tgt, objText = Quest.resolveTarget()
 	if not tgt then return false, "No target: " .. tostring(objText) end
+
+	-- If target is a cave/door/portal warp tile (or 1 tile adjacent to one), step straight through it!
+	if not tgt.isNpc then
+		local w = findAdjacentWarp(tgt.map, tgt.x, tgt.y)
+		if w then
+			local okW = pcall(Mod.Overworld.load, w.to, tonumber(w.tx) or 5, tonumber(w.ty) or 5, w.dir or "up")
+			if okW then
+				State.lastQuestTp = os.clock()
+				return true, string.format("Portal → %s (%d,%d)", tostring(w.to), tonumber(w.tx) or 5, tonumber(w.ty) or 5)
+			end
+		end
+	end
 
 	local px, py, dir = tgt.x, tgt.y, "up"
 	if tgt.isNpc then
