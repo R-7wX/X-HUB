@@ -814,6 +814,30 @@ function Quest.teleportToTarget()
 		end
 	end
 
+	-- If already on tgt.map and within 2 tiles of target, DO NOT reload the map! Just walk/interact to trigger onStep/NPC.
+	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
+	local pl = Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.player
+	if curMap == tgt.map and pl and pl.x and pl.y then
+		local manDist = math.abs(tonumber(pl.x) - tgt.x) + math.abs(tonumber(pl.y) - tgt.y)
+		if manDist <= 2 then
+			State.lastQuestTp = os.clock()
+			if tgt.isNpc then
+				if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+				return true, "Talking to " .. tostring(tgt.npc)
+			else
+				local ch = LocalPlayer.Character
+				local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+				if hrp and hum then
+					local dirs = { Vector3.new(0, 0, 10), Vector3.new(0, 0, -10), Vector3.new(10, 0, 0), Vector3.new(-10, 0, 0) }
+					local d = dirs[(math.floor(os.clock()) % 4) + 1]
+					pcall(function() hum:MoveTo(hrp.Position + d) end)
+				end
+				return true, string.format("Stepping on trigger %s (%d,%d)", tgt.map, tgt.x, tgt.y)
+			end
+		end
+	end
+
 	local px, py, dir = tgt.x, tgt.y, "up"
 	if tgt.isNpc then
 		local md = getMapEntry(tgt.map)
