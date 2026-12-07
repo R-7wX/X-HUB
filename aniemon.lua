@@ -703,6 +703,12 @@ end
 -- ============================================================================
 local Quest = {}
 
+local function getMapEntry(mapName)
+	if not mapName or type(Mod.MapData) ~= "table" then return nil end
+	local m = Mod.MapData[mapName]
+	return (type(m) == "table" and m.w and m.h) and m or nil
+end
+
 function Quest.resolveTarget()
 	local G = Mod.Save and Mod.Save.G
 	if not G or not Mod.ObjectiveHUD then return nil, "Save/ObjectiveHUD not ready" end
@@ -711,31 +717,52 @@ function Quest.resolveTarget()
 	local okT, tgt = pcall(Mod.ObjectiveHUD.target, G)
 	if not okT or type(tgt) ~= "table" then return nil, objText end
 
-	local mapName, tx, ty = tgt.map, tonumber(tgt.x), tonumber(tgt.y)
+	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
+	local mapName = tgt.map or curMap
+	local tx, ty = tonumber(tgt.x), tonumber(tgt.y)
 	local isNpc = (tgt.npc ~= nil)
-	if isNpc and Mod.MapData and type(Mod.MapData.Maps) == "table" then
+
+	-- 1. Resolve NPC coordinates directly from MapData[mapName] or Save.G.npcPos
+	if isNpc and type(Mod.MapData) == "table" then
 		local function findIn(mk, md)
-			if type(md) ~= "table" then return nil end
+			if type(md) ~= "table" or type(md.npcs) ~= "table" then return nil end
 			if G.npcPos and G.npcPos[mk .. "." .. tostring(tgt.npc)] then
 				local p = G.npcPos[mk .. "." .. tostring(tgt.npc)]
 				return mk, tonumber(p.x), tonumber(p.y)
 			end
-			for _, n in ipairs(md.npcs or {}) do
-				if n and (n.id == tgt.npc or n.name == tgt.npc) then return mk, tonumber(n.x), tonumber(n.y) end
+			for _, n in ipairs(md.npcs) do
+				if n and (n.id == tgt.npc or n.name == tgt.npc) then
+					return mk, tonumber(n.x), tonumber(n.y)
+				end
 			end
 			return nil
 		end
-		if mapName and Mod.MapData.Maps[mapName] then
-			local fm, nx, ny = findIn(mapName, Mod.MapData.Maps[mapName])
+		if mapName and Mod.MapData[mapName] then
+			local fm, nx, ny = findIn(mapName, Mod.MapData[mapName])
 			if fm and nx and ny then mapName, tx, ty = fm, nx, ny end
 		end
 		if not tx or not ty then
-			for mk, md in pairs(Mod.MapData.Maps) do
+			for mk, md in pairs(Mod.MapData) do
 				local fm, nx, ny = findIn(mk, md)
 				if fm and nx and ny then mapName, tx, ty = fm, nx, ny break end
 			end
 		end
 	end
+
+	-- 2. If target only specifies a destination map (e.g. "Cross Wisteria Forest to Konoha"), resolve entry/spawn tile
+	if mapName and (not tx or not ty) then
+		local md = getMapEntry(mapName)
+		if md then
+			if md.spawn and md.spawn.x and md.spawn.y then
+				tx, ty = tonumber(md.spawn.x), tonumber(md.spawn.y)
+			elseif type(md.warps) == "table" and md.warps[1] then
+				tx, ty = tonumber(md.warps[1].x), tonumber(md.warps[1].y)
+			else
+				tx, ty = math.floor((md.w or 12) / 2), math.floor((md.h or 12) / 2)
+			end
+		end
+	end
+
 	if mapName and tx and ty then
 		return { map = mapName, x = tx, y = ty, npc = tgt.npc, isNpc = isNpc }, objText
 	end
@@ -749,7 +776,7 @@ function Quest.teleportToTarget()
 	if not tgt then return false, "No target: " .. tostring(objText) end
 	local px, py, dir = tgt.x, tgt.y, "up"
 	if tgt.isNpc then
-		local md = Mod.MapData and Mod.MapData.Maps and Mod.MapData.Maps[tgt.map]
+		local md = getMapEntry(tgt.map)
 		for _, off in ipairs({ { 0, 1, "up" }, { 0, -1, "down" }, { -1, 0, "right" }, { 1, 0, "left" } }) do
 			local cx, cy = tgt.x + off[1], tgt.y + off[2]
 			if not md or (cx >= 0 and cy >= 0 and cx < (md.w or 999) and cy < (md.h or 999)) then
@@ -761,7 +788,7 @@ function Quest.teleportToTarget()
 	local ok = pcall(Mod.Overworld.load, tgt.map, px, py, dir)
 	if ok then
 		State.lastQuestTp = os.clock()
-		task.delay(0.25, function()
+		task.delay(0.3, function()
 			if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
 		end)
 		return true, string.format("TP → %s (%d,%d)", tgt.map, px, py)
@@ -1291,8 +1318,12 @@ mkCorner(insp, 9); mkStroke(insp, TH.stroke, 1); State.ui.inspLbl = insp
 -- 6. World & Misc
 UI.section(tWorld, "Map / Zone Teleport")
 local mapOpts = {}
-if Mod.MapData and type(Mod.MapData.Maps) == "table" then
-	for k in pairs(Mod.MapData.Maps) do table.insert(mapOpts, { t = k, v = k }) end
+if type(Mod.MapData) == "table" then
+	for k, v in pairs(Mod.MapData) do
+		if type(v) == "table" and v.w and v.h then
+			table.insert(mapOpts, { t = k, v = k })
+		end
+	end
 	table.sort(mapOpts, function(a, b) return a.t < b.t end)
 end
 if #mapOpts == 0 then mapOpts = { { t = "vila", v = "vila" }, { t = "rota1", v = "rota1" }, { t = "lab", v = "lab" } } end
@@ -1300,7 +1331,7 @@ cfg.tpMap = mapOpts[1].v
 UI.cycle(tWorld, "Destination Map", mapOpts, "tpMap")
 UI.button(tWorld, "Teleport to Selected Map", function(b)
 	if Mod.Overworld and Mod.Overworld.load then
-		local md = Mod.MapData and Mod.MapData.Maps and Mod.MapData.Maps[cfg.tpMap]
+		local md = getMapEntry(cfg.tpMap)
 		local sx = (md and md.spawn and md.spawn.x) or (md and math.floor((md.w or 10) / 2)) or 5
 		local sy = (md and md.spawn and md.spawn.y) or (md and math.floor((md.h or 10) / 2)) or 5
 		pcall(Mod.Overworld.load, cfg.tpMap, sx, sy, "down")
