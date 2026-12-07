@@ -209,6 +209,10 @@ local Mod = {
 	Dialog = reqMod(ClientFolder and ClientFolder:FindFirstChild("Dialog")),
 	Input = reqMod(ClientFolder and ClientFolder:FindFirstChild("Input")),
 	RaidScreen = reqMod(ClientFolder and ClientFolder:FindFirstChild("RaidScreen")),
+	ResinaMinigame = reqMod(ClientFolder and ClientFolder:FindFirstChild("ResinaMinigame")),
+	CorteSelo = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("CorteSelo")),
+	Minigames48 = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Minigames48")),
+	Minigames49 = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Minigames49")),
 }
 
 local Rem = {
@@ -243,6 +247,7 @@ local cfg = {
 	shinyHuntFlee = false,
 	autoQuest = false,
 	questMode = "Teleport", -- "Teleport" or "Walk"
+	autoMinigames = true,   -- ON by default: auto-wins Resin Bubbles, CorteSelo, Tag, Surf, Cura, Pilar!
 	autoSkipDialog = false,
 	infiniteRepel = false,
 
@@ -969,6 +974,39 @@ local function installHooks()
 			return State.orig.skillPlay(...)
 		end
 	end
+
+	-- Auto-Complete All Minigames (Resin Bubbles, CorteSelo, Minigames48: tag/surf/cura, Minigames49: pilar)
+	if Mod.ResinaMinigame and type(Mod.ResinaMinigame.play) == "function" and not State.orig.resinaPlay then
+		State.orig.resinaPlay = Mod.ResinaMinigame.play
+		Mod.ResinaMinigame.play = function(...)
+			if cfg.autoMinigames then
+				setHUD("AUTO MINIGAME ▶ Resin Bubbles", "Auto-caught golden Yarukiman Resin!")
+				task.wait(0.15)
+				return true
+			end
+			return State.orig.resinaPlay(...)
+		end
+	end
+
+	local function hookMiniMethod(modTbl, key, origKey, label, ret2)
+		if not modTbl or type(modTbl[key]) ~= "function" or State.orig[origKey] then return end
+		State.orig[origKey] = modTbl[key]
+		modTbl[key] = function(...)
+			if cfg.autoMinigames then
+				setHUD("AUTO MINIGAME ▶ " .. label, "Auto-completed minigame!")
+				task.wait(0.15)
+				if ret2 ~= nil then return true, ret2 end
+				return true
+			end
+			return State.orig[origKey](...)
+		end
+	end
+
+	hookMiniMethod(Mod.CorteSelo, "jogar", "corteJogar", "Seal Cut (CorteSelo)")
+	hookMiniMethod(Mod.Minigames48, "tag", "m48Tag", "Hueco Mundo Tag")
+	hookMiniMethod(Mod.Minigames48, "surf", "m48Surf", "Dune Surf")
+	hookMiniMethod(Mod.Minigames48, "cura", "m48Cura", "Heal Minigame")
+	hookMiniMethod(Mod.Minigames49, "pilar", "m49Pilar", "Pillar Minigame", 1)
 end
 
 local function restoreHooks()
@@ -983,6 +1021,14 @@ local function restoreHooks()
 		if State.orig.ChooseSwitch then Mod.BattleUI.ChooseSwitch = State.orig.ChooseSwitch end
 	end
 	if Mod.SkillAnim and State.orig.skillPlay then Mod.SkillAnim.play = State.orig.skillPlay end
+	if Mod.ResinaMinigame and State.orig.resinaPlay then Mod.ResinaMinigame.play = State.orig.resinaPlay end
+	if Mod.CorteSelo and State.orig.corteJogar then Mod.CorteSelo.jogar = State.orig.corteJogar end
+	if Mod.Minigames48 then
+		if State.orig.m48Tag then Mod.Minigames48.tag = State.orig.m48Tag end
+		if State.orig.m48Surf then Mod.Minigames48.surf = State.orig.m48Surf end
+		if State.orig.m48Cura then Mod.Minigames48.cura = State.orig.m48Cura end
+	end
+	if Mod.Minigames49 and State.orig.m49Pilar then Mod.Minigames49.pilar = State.orig.m49Pilar end
 end
 
 -- ============================================================================
@@ -1350,6 +1396,7 @@ corner(qCard, 10); stroke(qCard, THEME.Border, 1)
 State.ui.questLbl = mk("TextLabel", { Size = UDim2.new(1, -24, 1, -8), Position = UDim2.fromOffset(12, 4), BackgroundTransparency = 1, Text = "Quest: Loading...", TextColor3 = THEME.Cyan, Font = Enum.Font.GothamBold, TextSize = 11.5, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, qCard)
 
 kit.toggle(tWild, "Enable Auto Quest", "Auto-travels to ObjectiveHUD target, talks & fights with Genius AI", "autoQuest")
+kit.toggle(tWild, "Auto Complete Minigames", "Auto-wins Resin Bubbles, Seal Cut, Tag, Surf, Heal & Pillar", "autoMinigames")
 kit.segmented(tWild, "Auto Quest Travel Mode", "Choose whether your character walks or teleports to quests", {
 	{ t = "Teleport", v = "Teleport" }, { t = "Walk", v = "Walk" },
 }, "questMode")
