@@ -230,6 +230,7 @@ local cfg = {
 	smartHeal = true,
 	healThresholdPct = 35,
 	autoSwitchOnFaint = true,
+	autoLearnBestMove = true, -- Genius Skill Analyzer: auto-learns upgrades & forgets weakest move
 	fastBattle = true,
 	thinkDelay = 0.12,
 
@@ -576,6 +577,71 @@ function AI.shouldCatchWild(foeMon)
 		end
 	end
 	return false, ""
+end
+
+-- Genius Skill Analyzer: evaluates a move specifically for this character's stats (Atk vs SpA) & STAB
+function AI.scoreMoveForMon(mon, moveId)
+	if not mon or not moveId or not Mod.Data or not Mod.Data.Moves then return 0 end
+	local mData = Mod.Data.Moves[moveId]
+	if not mData then return 0 end
+
+	local stats = mon.stats or {}
+	local atk = math.max(1, tonumber(stats.atk) or 50)
+	local spa = math.max(1, tonumber(stats.spa) or 50)
+	local avgOff = math.max(1, (atk + spa) / 2)
+	local myTypes = getTypes(mon)
+
+	if mData.cat == "sta" then
+		if mData.heal or mData.drain then return 72 end
+		if mData.boosts then return 68 end
+		if mData.status then return 58 end
+		return 35
+	end
+
+	local power = tonumber(mData.power) or 0
+	if power <= 0 then return 20 end
+	local hits = 1
+	if Mod.BattleLogic and Mod.BattleLogic.hitsOf then
+		local ok, h = pcall(Mod.BattleLogic.hitsOf, mData)
+		if ok and tonumber(h) and tonumber(h) > 1 then hits = tonumber(h) end
+	end
+
+	local statRatio = (mData.cat == "fis") and (atk / avgOff) or (spa / avgOff)
+	local stab = (mData.type and table.find(myTypes, mData.type) ~= nil) and 1.45 or 1.0
+	local acc = math.clamp(tonumber(mData.acc) or 100, 30, 100) / 100
+	local prio = tonumber(mData.prio or mData.priority) or 0
+	local crit = tonumber(mData.crit) or 0
+
+	local score = (power * hits) * statRatio * stab * (0.35 + 0.65 * acc)
+	if prio > 0 then score = score * (1 + prio * 0.18) end
+	if crit > 0 then score = score * (1 + crit * 0.1) end
+	return score
+end
+
+function AI.pickMoveToForget(mon, newMoveId)
+	if not mon or not newMoveId or type(mon.moves) ~= "table" then return nil end
+	local newScore = AI.scoreMoveForMon(mon, newMoveId)
+	local worstSlot, worstScore, worstName = nil, 1e9, "?"
+	for slot = 1, 4 do
+		local mv = mon.moves[slot]
+		if mv and mv.id then
+			local sc = AI.scoreMoveForMon(mon, mv.id)
+			if sc < worstScore then
+				worstScore = sc
+				worstSlot = slot
+				local md = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
+				worstName = (md and md.name) or tostring(mv.id)
+			end
+		end
+	end
+	local newMd = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[newMoveId]
+	local newName = (newMd and newMd.name) or tostring(newMoveId)
+	if worstSlot and newScore > worstScore * 1.04 then
+		setHUD("SKILL AI ▶ Learned " .. newName, string.format("%s forgot %s (%.0f → %.0f)", getMonName(mon), worstName, worstScore, newScore))
+		return worstSlot
+	end
+	setHUD("SKILL AI ▶ Skipped " .. newName, string.format("%s kept stronger moveset (%.0f <= %.0f)", getMonName(mon), newScore, worstScore))
+	return nil
 end
 
 function AI.decideAction(selfUI, playerMon, _bag, ctx)
@@ -1002,6 +1068,26 @@ local function installHooks()
 				return State.orig.ChooseSwitch(self, party, forced, currentIdx)
 			end
 		end
+		if not State.orig.LearnMove and Mod.BattleUI.LearnMove then
+			State.orig.LearnMove = Mod.BattleUI.LearnMove
+			Mod.BattleUI.LearnMove = function(self, mon, newMoveId)
+				if cfg.autoLearnBestMove then
+					local ok, slot = pcall(AI.pickMoveToForget, mon, newMoveId)
+					if ok then task.wait(0.1) return slot end
+				end
+				return State.orig.LearnMove(self, mon, newMoveId)
+			end
+		end
+		if not State.orig.ChooseMoveToForget and Mod.BattleUI.ChooseMoveToForget then
+			State.orig.ChooseMoveToForget = Mod.BattleUI.ChooseMoveToForget
+			Mod.BattleUI.ChooseMoveToForget = function(self, mon, newMoveId)
+				if cfg.autoLearnBestMove then
+					local ok, slot = pcall(AI.pickMoveToForget, mon, newMoveId)
+					if ok then task.wait(0.1) return slot end
+				end
+				return State.orig.ChooseMoveToForget(self, mon, newMoveId)
+			end
+		end
 	end
 
 	if Mod.SkillAnim and type(Mod.SkillAnim.play) == "function" and not State.orig.skillPlay then
@@ -1056,6 +1142,8 @@ local function restoreHooks()
 	if Mod.BattleUI then
 		if State.orig.ChooseAction then Mod.BattleUI.ChooseAction = State.orig.ChooseAction end
 		if State.orig.ChooseSwitch then Mod.BattleUI.ChooseSwitch = State.orig.ChooseSwitch end
+		if State.orig.LearnMove then Mod.BattleUI.LearnMove = State.orig.LearnMove end
+		if State.orig.ChooseMoveToForget then Mod.BattleUI.ChooseMoveToForget = State.orig.ChooseMoveToForget end
 	end
 	if Mod.SkillAnim and State.orig.skillPlay then Mod.SkillAnim.play = State.orig.skillPlay end
 	if Mod.ResinaMinigame and State.orig.resinaPlay then Mod.ResinaMinigame.play = State.orig.resinaPlay end
@@ -1396,6 +1484,7 @@ end)
 kit.toggle(tAI, "Smart Counter-Switch", "Switches when walled (<=0.5x) or facing lethal KO", "smartSwitch")
 kit.toggle(tAI, "Smart In-Battle Auto Heal", "Uses best potion when HP <= 35% & enemy threatens KO", "smartHeal")
 kit.toggle(tAI, "Smart Switch on Faint", "Automatically sends out strongest counter bench Aniemon", "autoSwitchOnFaint")
+kit.toggle(tAI, "Genius Auto Learn Best Skills", "Analyzes Atk/SpA, STAB, Power & Priority to auto-learn/skip moves", "autoLearnBestMove")
 kit.toggle(tAI, "Fast Battle / Skip Skill Animations", "Skips SkillAnim & sets instant battle dialog speed", "fastBattle")
 kit.segmented(tAI, "AI Think Speed", "Delay before Genius AI submits each turn", {
 	{ t = "0.05s", v = 0.05 }, { t = "0.12s", v = 0.12 }, { t = "0.40s", v = 0.40 }, { t = "0.90s", v = 0.90 },
