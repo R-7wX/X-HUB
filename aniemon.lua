@@ -1,6 +1,7 @@
--- X-HUB — Aniemon v1.0.0 (Full Suite + Genius Battle AI + Auto Quest + Raids + Same X-HUB UI)
+-- X-HUB — Aniemon v1.1.0 (Exact APL X-HUB UI + Fixed Genius Battle AI + Auto Quest + 1,000,000x DMG)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
+local ContextActionService = game:GetService("ContextActionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,8 +12,9 @@ local VirtualUser = game:GetService("VirtualUser")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local uiRoot: Instance = (gethui and gethui()) or game:GetService("CoreGui")
 
--- Single-instance guard & clean reload
+-- Clean reload guard
 do
 	local G: any = _G
 	if typeof(G.__xhub_aniemon_cleanup) == "function" then
@@ -22,20 +24,16 @@ do
 end
 local MY_RUN_ID = (_G :: any).__xhub_aniemon_run_id
 
-local uiRoot = (gethui and gethui()) or game:GetService("CoreGui")
-for _, c in ipairs(uiRoot:GetChildren()) do
-	if c.Name == "XHubAniemonUI" or c.Name == "XHubAniemonToggle" or c.Name == "XHubKeyGate" then
-		c:Destroy()
-	end
-end
-for _, c in ipairs(PlayerGui:GetChildren()) do
-	if c.Name == "XHubAniemonUI" or c.Name == "XHubAniemonToggle" or c.Name == "XHubKeyGate" then
-		c:Destroy()
+for _, parent in ipairs({ uiRoot, PlayerGui }) do
+	for _, c in ipairs(parent:GetChildren()) do
+		if c.Name == "XHubAniemonUI" or c.Name == "XHubAniemonToggle" or c.Name == "XHubAniemonToasts" or c.Name == "XHubKeyGate" then
+			c:Destroy()
+		end
 	end
 end
 
 -- ============================================================================
--- X-HUB License Key Gate (Shared across all X-HUB games via RollBrawlHub/key.txt)
+-- X-HUB License Key Gate (Shared via RollBrawlHub/key.txt across all X-HUB games)
 -- ============================================================================
 do
 	local VERIFY_URL = "https://ifojcanulczmpfiubevv.supabase.co/functions/v1/xhub-verify"
@@ -99,110 +97,56 @@ do
 	if not unlocked then
 		local cancelled = false
 		local kg = Instance.new("ScreenGui")
-		kg.Name = "XHubKeyGate"
-		kg.ResetOnSpawn = false
-		kg.IgnoreGuiInset = true
-		kg.DisplayOrder = 1000
-		kg.Parent = uiRoot
+		kg.Name = "XHubKeyGate"; kg.ResetOnSpawn = false; kg.IgnoreGuiInset = true; kg.DisplayOrder = 10005; kg.Parent = uiRoot
 
 		local dim = Instance.new("Frame")
-		dim.Size = UDim2.fromScale(1, 1)
-		dim.BackgroundColor3 = Color3.fromRGB(6, 8, 14)
-		dim.BackgroundTransparency = 0.25
-		dim.BorderSizePixel = 0
-		dim.Parent = kg
+		dim.Size = UDim2.fromScale(1, 1); dim.BackgroundColor3 = Color3.fromRGB(6, 8, 14); dim.BackgroundTransparency = 0.25; dim.BorderSizePixel = 0; dim.Parent = kg
 
 		local card = Instance.new("Frame")
-		card.Size = UDim2.fromOffset(396, 252)
-		card.AnchorPoint = Vector2.new(0.5, 0.5)
-		card.Position = UDim2.fromScale(0.5, 0.5)
-		card.BackgroundColor3 = Color3.fromRGB(16, 19, 29)
-		card.BorderSizePixel = 0
-		card.Parent = kg
+		card.Size = UDim2.fromOffset(396, 252); card.AnchorPoint = Vector2.new(0.5, 0.5); card.Position = UDim2.fromScale(0.5, 0.5)
+		card.BackgroundColor3 = Color3.fromRGB(16, 19, 29); card.BorderSizePixel = 0; card.Parent = kg
 		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
-		local st = Instance.new("UIStroke", card)
-		st.Color = Color3.fromRGB(60, 110, 190)
-		st.Thickness = 1.2
+		local st = Instance.new("UIStroke", card); st.Color = Color3.fromRGB(99, 102, 241); st.Thickness = 1.3
 
 		local hdr = Instance.new("TextLabel")
-		hdr.Size = UDim2.new(1, -28, 0, 28)
-		hdr.Position = UDim2.fromOffset(14, 14)
-		hdr.BackgroundTransparency = 1
-		hdr.Font = Enum.Font.GothamBold
-		hdr.TextSize = 18
-		hdr.TextColor3 = Color3.fromRGB(240, 244, 255)
-		hdr.TextXAlignment = Enum.TextXAlignment.Left
-		hdr.Text = "X-HUB  ·  License Verification"
-		hdr.Parent = card
+		hdr.Size = UDim2.new(1, -28, 0, 28); hdr.Position = UDim2.fromOffset(14, 14); hdr.BackgroundTransparency = 1
+		hdr.Font = Enum.Font.GothamBold; hdr.TextSize = 18; hdr.TextColor3 = Color3.fromRGB(241, 245, 253)
+		hdr.TextXAlignment = Enum.TextXAlignment.Left; hdr.Text = "X-HUB  ·  License Key Gate"; hdr.Parent = card
 
 		local sub = Instance.new("TextLabel")
-		sub.Size = UDim2.new(1, -28, 0, 20)
-		sub.Position = UDim2.fromOffset(14, 42)
-		sub.BackgroundTransparency = 1
-		sub.Font = Enum.Font.Gotham
-		sub.TextSize = 12
-		sub.TextColor3 = Color3.fromRGB(148, 163, 184)
-		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.Text = "Aniemon · 1 Key works across all X-HUB games"
-		sub.Parent = card
+		sub.Size = UDim2.new(1, -28, 0, 20); sub.Position = UDim2.fromOffset(14, 42); sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.Gotham; sub.TextSize = 12; sub.TextColor3 = Color3.fromRGB(148, 160, 186)
+		sub.TextXAlignment = Enum.TextXAlignment.Left; sub.Text = "Aniemon · 1 Key works across all X-HUB games"; sub.Parent = card
 
 		local box = Instance.new("TextBox")
-		box.Size = UDim2.new(1, -28, 0, 38)
-		box.Position = UDim2.fromOffset(14, 76)
-		box.BackgroundColor3 = Color3.fromRGB(24, 29, 44)
-		box.Font = Enum.Font.Code
-		box.TextSize = 14
-		box.TextColor3 = Color3.fromRGB(240, 244, 255)
-		box.PlaceholderText = "XHUB-XXXX-XXXX-XXXX"
-		box.PlaceholderColor3 = Color3.fromRGB(100, 116, 139)
-		box.Text = savedKey
-		box.ClearTextOnFocus = false
-		box.Parent = card
+		box.Size = UDim2.new(1, -28, 0, 38); box.Position = UDim2.fromOffset(14, 76); box.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
+		box.Font = Enum.Font.Code; box.TextSize = 14; box.TextColor3 = Color3.fromRGB(241, 245, 253)
+		box.PlaceholderText = "XHUB-XXXX-XXXX-XXXX"; box.PlaceholderColor3 = Color3.fromRGB(100, 116, 139)
+		box.Text = savedKey; box.ClearTextOnFocus = false; box.Parent = card
 		Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
 
 		local msgLbl = Instance.new("TextLabel")
-		msgLbl.Size = UDim2.new(1, -28, 0, 28)
-		msgLbl.Position = UDim2.fromOffset(14, 122)
-		msgLbl.BackgroundTransparency = 1
-		msgLbl.Font = Enum.Font.Gotham
-		msgLbl.TextSize = 11.5
-		msgLbl.TextColor3 = initialErr ~= "" and Color3.fromRGB(248, 113, 113) or Color3.fromRGB(148, 163, 184)
-		msgLbl.TextXAlignment = Enum.TextXAlignment.Left
-		msgLbl.TextWrapped = true
-		msgLbl.Text = initialErr ~= "" and initialErr or "Get a free 12h/24h/48h key at getkey.xhub.aytk.space"
-		msgLbl.Parent = card
+		msgLbl.Size = UDim2.new(1, -28, 0, 28); msgLbl.Position = UDim2.fromOffset(14, 122); msgLbl.BackgroundTransparency = 1
+		msgLbl.Font = Enum.Font.Gotham; msgLbl.TextSize = 11.5; msgLbl.TextWrapped = true; msgLbl.TextXAlignment = Enum.TextXAlignment.Left
+		msgLbl.TextColor3 = initialErr ~= "" and Color3.fromRGB(239, 68, 68) or Color3.fromRGB(148, 160, 186)
+		msgLbl.Text = initialErr ~= "" and initialErr or "Get a free key at getkey.xhub.aytk.space"; msgLbl.Parent = card
 
 		local verifyBtn = Instance.new("TextButton")
-		verifyBtn.Size = UDim2.new(0.5, -18, 0, 38)
-		verifyBtn.Position = UDim2.fromOffset(14, 162)
-		verifyBtn.BackgroundColor3 = Color3.fromRGB(46, 229, 157)
-		verifyBtn.Font = Enum.Font.GothamBold
-		verifyBtn.TextSize = 13
-		verifyBtn.TextColor3 = Color3.fromRGB(8, 22, 16)
-		verifyBtn.Text = "Verify Key"
-		verifyBtn.Parent = card
+		verifyBtn.Size = UDim2.new(0.5, -18, 0, 38); verifyBtn.Position = UDim2.fromOffset(14, 162)
+		verifyBtn.BackgroundColor3 = Color3.fromRGB(99, 102, 241); verifyBtn.Font = Enum.Font.GothamBold; verifyBtn.TextSize = 13
+		verifyBtn.TextColor3 = Color3.new(1, 1, 1); verifyBtn.Text = "Verify Key"; verifyBtn.Parent = card
 		Instance.new("UICorner", verifyBtn).CornerRadius = UDim.new(0, 8)
 
 		local getKeyBtn = Instance.new("TextButton")
-		getKeyBtn.Size = UDim2.new(0.5, -18, 0, 38)
-		getKeyBtn.Position = UDim2.new(0.5, 4, 0, 162)
-		getKeyBtn.BackgroundColor3 = Color3.fromRGB(37, 99, 235)
-		getKeyBtn.Font = Enum.Font.GothamBold
-		getKeyBtn.TextSize = 13
-		getKeyBtn.TextColor3 = Color3.fromRGB(240, 246, 255)
-		getKeyBtn.Text = "Get Key (Copy URL)"
-		getKeyBtn.Parent = card
+		getKeyBtn.Size = UDim2.new(0.5, -18, 0, 38); getKeyBtn.Position = UDim2.new(0.5, 4, 0, 162)
+		getKeyBtn.BackgroundColor3 = Color3.fromRGB(34, 197, 94); getKeyBtn.Font = Enum.Font.GothamBold; getKeyBtn.TextSize = 13
+		getKeyBtn.TextColor3 = Color3.fromRGB(6, 20, 12); getKeyBtn.Text = "Get Key (Copy URL)"; getKeyBtn.Parent = card
 		Instance.new("UICorner", getKeyBtn).CornerRadius = UDim.new(0, 8)
 
 		local closeKg = Instance.new("TextButton")
-		closeKg.Size = UDim2.new(1, -28, 0, 28)
-		closeKg.Position = UDim2.fromOffset(14, 210)
-		closeKg.BackgroundColor3 = Color3.fromRGB(28, 34, 50)
-		closeKg.Font = Enum.Font.Gotham
-		closeKg.TextSize = 12
-		closeKg.TextColor3 = Color3.fromRGB(148, 163, 184)
-		closeKg.Text = "Cancel"
-		closeKg.Parent = card
+		closeKg.Size = UDim2.new(1, -28, 0, 28); closeKg.Position = UDim2.fromOffset(14, 210)
+		closeKg.BackgroundColor3 = Color3.fromRGB(28, 33, 48); closeKg.Font = Enum.Font.Gotham; closeKg.TextSize = 12
+		closeKg.TextColor3 = Color3.fromRGB(148, 160, 186); closeKg.Text = "Cancel"; closeKg.Parent = card
 		Instance.new("UICorner", closeKg).CornerRadius = UDim.new(0, 8)
 
 		getKeyBtn.MouseButton1Click:Connect(function()
@@ -215,21 +159,17 @@ do
 		local busy = false
 		verifyBtn.MouseButton1Click:Connect(function()
 			if busy then return end
-			busy = true
-			verifyBtn.Text = "Checking..."
+			busy = true; verifyBtn.Text = "Checking..."
 			local okV, msgV = verifyKeyRemote(box.Text, hwid)
 			if okV then
 				if typeof(env.makefolder) == "function" then pcall(env.makefolder, "RollBrawlHub") end
 				if typeof(env.writefile) == "function" then pcall(env.writefile, KEY_FILE, box.Text) end
 				unlocked = true
 			else
-				msgLbl.TextColor3 = Color3.fromRGB(248, 113, 113)
-				msgLbl.Text = msgV
-				verifyBtn.Text = "Verify Key"
+				msgLbl.TextColor3 = Color3.fromRGB(239, 68, 68); msgLbl.Text = msgV; verifyBtn.Text = "Verify Key"
 			end
 			busy = false
 		end)
-
 		closeKg.MouseButton1Click:Connect(function() cancelled = true end)
 
 		while not unlocked and not cancelled do task.wait(0.1) end
@@ -242,10 +182,7 @@ end
 -- LOAD ANIEMON MODULES
 -- ============================================================================
 local AA = ReplicatedStorage:WaitForChild("AventuraAnime", 15)
-if not AA then
-	warn("[X-HUB Aniemon] AventuraAnime folder not found.")
-	return
-end
+if not AA then warn("[X-HUB Aniemon] AventuraAnime not found.") return end
 
 local function reqMod(inst)
 	if not inst then return nil end
@@ -263,7 +200,7 @@ local Mod = {
 	Raids = reqMod(AA:FindFirstChild("Raids")),
 	Bosses = reqMod(AA:FindFirstChild("Bosses")),
 	BattleUI = reqMod(ClientFolder and ClientFolder:FindFirstChild("BattleUI")),
-	CombatAnim = reqMod(ClientFolder and ClientFolder:FindFirstChild("CombatAnim")),
+	BattleMenus = reqMod(ClientFolder and ClientFolder:FindFirstChild("BattleMenus")),
 	SkillAnim = reqMod(ClientFolder and ClientFolder:FindFirstChild("SkillAnim")),
 	Save = reqMod(ClientFolder and ClientFolder:FindFirstChild("Save")),
 	StoreClient = reqMod(ClientFolder and ClientFolder:FindFirstChild("StoreClient")),
@@ -275,8 +212,6 @@ local Mod = {
 }
 
 local Rem = {
-	Raid = ReplicatedStorage:FindFirstChild("AA_Raid"),
-	RaidEv = ReplicatedStorage:FindFirstChild("AA_RaidEv"),
 	SaveFolder = ReplicatedStorage:FindFirstChild("AventuraAnimeSave"),
 	Mount = AA:FindFirstChild("MountRemote"),
 }
@@ -285,7 +220,6 @@ local Rem = {
 -- CONFIG & STATE
 -- ============================================================================
 local cfg = {
-	-- Genius Battle AI
 	geniusAI = true,
 	tacticalHUD = true,
 	smartSwitch = true,
@@ -295,7 +229,6 @@ local cfg = {
 	fastBattle = true,
 	thinkDelay = 0.12,
 
-	-- Combat Mods
 	catch100 = false,
 	flee100 = false,
 	alwaysCrit = false,
@@ -303,37 +236,31 @@ local cfg = {
 	dmgMult = 1,
 	enemyDmgMult = 1,
 
-	-- Wild, Shiny & Quest
 	autoWildFarm = false,
 	autoCatchShiny = true,
 	autoCatchAlpha = true,
 	targetSpecies = "",
 	shinyHuntFlee = false,
 	autoQuest = false,
+	questMode = "Teleport", -- "Teleport" or "Walk"
 	autoSkipDialog = false,
 	infiniteRepel = false,
 
-	-- Raids & Bosses
 	autoRaid = false,
 	raidId = "ulquiorra",
 	raidDiff = "easy",
-	autoBoss = false,
 	bossId = "kizaru",
 
-	-- Party & Bag
 	autoHealAfterBattle = true,
-	autoUseXp = false,
 	xpSlot = 1,
-	autoSaveInterval = false,
 
-	-- World & Misc
 	walkSpeed = 16,
 	antiAfk = true,
 	webhookUrl = "",
 	whShiny = true,
-	whRaid = true,
 	redeemCode = "",
 	tpMap = "vila",
+	toggleKey = "RightShift",
 }
 
 local State = {
@@ -341,15 +268,20 @@ local State = {
 	lastBattle = false,
 	lastQuestTp = 0,
 	lastRaidTick = 0,
-	lastSaveTick = 0,
 	lastWildStep = 0,
 	shinyAlertedUid = "",
 	orig = {},
+	conns = {},
 	ui = {},
 }
 
+local function trackConn(c: RBXScriptConnection)
+	table.insert(State.conns, c)
+	return c
+end
+
 -- ============================================================================
--- HELPERS + WEBHOOK
+-- HELPERS & WEBHOOK
 -- ============================================================================
 local function sendWebhook(title: string, desc: string, color: number?)
 	local url = string.gsub(tostring(cfg.webhookUrl or ""), "^%s*(.-)%s*$", "%1")
@@ -361,17 +293,10 @@ local function sendWebhook(title: string, desc: string, color: number?)
 	task.spawn(function()
 		pcall(function()
 			httpReq({
-				Url = url,
-				Method = "POST",
-				Headers = { ["Content-Type"] = "application/json" },
+				Url = url, Method = "POST", Headers = { ["Content-Type"] = "application/json" },
 				Body = HttpService:JSONEncode({
 					username = "X-HUB · Aniemon",
-					embeds = {{
-						title = title,
-						description = desc,
-						color = color or 3073437,
-						footer = { text = "X-HUB Aniemon v1.0 · " .. LocalPlayer.Name },
-					}},
+					embeds = {{ title = title, description = desc, color = color or 6514161, footer = { text = "X-HUB Aniemon v1.1 · " .. LocalPlayer.Name } }},
 				}),
 			})
 		end)
@@ -435,7 +360,7 @@ local function fullHealParty()
 end
 
 -- ============================================================================
--- GENIUS TACTICAL BATTLE AI ENGINE
+-- GENIUS TACTICAL BATTLE AI (Fixed ChooseAction signature!)
 -- ============================================================================
 local AI = {}
 
@@ -456,14 +381,6 @@ function AI.estimateMoveDamage(atkMon, defMon, moveData)
 	local defVal = math.max(1, tonumber(isPhys and defStats.def or defStats.spd) or 50)
 	local level = math.max(1, tonumber(atkMon.level) or 1)
 
-	if Mod.Data and Mod.Data.Abilities and atkMon.ability then
-		local ab = Mod.Data.Abilities[atkMon.ability]
-		local maxHp = math.max(1, tonumber(atkStats.hp) or 1)
-		if ab and ab.pinch == moveData.type and (atkMon.hp or maxHp) <= math.floor(maxHp / 3) then
-			power = math.floor(power * 1.5)
-		end
-	end
-
 	local hits = 1
 	if Mod.BattleLogic and Mod.BattleLogic.hitsOf then
 		local ok, h = pcall(Mod.BattleLogic.hitsOf, moveData)
@@ -474,16 +391,8 @@ function AI.estimateMoveDamage(atkMon, defMon, moveData)
 	local stab = (moveData.type and table.find(atkTypes, moveData.type) ~= nil) and 1.5 or 1.0
 	local burn = (isPhys and atkMon.status == "BRN") and 0.5 or 1.0
 
-	local heldMul = 1.0
-	if Mod.BattleLogic and Mod.BattleLogic.heldRule then
-		local ok, hr = pcall(Mod.BattleLogic.heldRule, atkMon)
-		if ok and type(hr) == "table" and hr.kind == "boost" and hr.type == moveData.type then
-			heldMul = hr.mult or 1.2
-		end
-	end
-
-	local minDmg = math.max(1, math.floor(math.floor(math.floor(base * 85 / 100) * stab) * eff * burn * heldMul)) * hits
-	local avgDmg = math.max(1, math.floor(math.floor(math.floor(base * 93 / 100) * stab) * eff * burn * heldMul)) * hits
+	local minDmg = math.max(1, math.floor(math.floor(math.floor(base * 85 / 100) * stab) * eff * burn)) * hits
+	local avgDmg = math.max(1, math.floor(math.floor(math.floor(base * 93 / 100) * stab) * eff * burn)) * hits
 	return minDmg, avgDmg, eff
 end
 
@@ -525,7 +434,7 @@ function AI.bestMoveFor(myMon, foeMon, blocked)
 	local surviveHits = foeThreat > 0 and (myHp / foeThreat) or 9
 
 	for slot = 1, 4 do
-		local mv = myMon.moves and myMon.moves[slot]
+		local mv = myMon and myMon.moves and myMon.moves[slot]
 		if mv and (tonumber(mv.pp) or 0) > 0 and not (blocked and blocked[slot]) then
 			local mData = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
 			if mData then
@@ -535,22 +444,23 @@ function AI.bestMoveFor(myMon, foeMon, blocked)
 				local score, tag = 0, ""
 
 				if mData.cat ~= "sta" and avgDmg > 0 then
-					if minDmg >= foeHp then
+					local effMin = math.floor(minDmg * math.max(1, cfg.dmgMult))
+					local effAvg = math.floor(avgDmg * math.max(1, cfg.dmgMult))
+					if effMin >= foeHp then
 						score = 100000 + prio * 10000 + acc * 5000 + (mv.pp or 1) * 10
-						tag = string.format("%.1fx · 1-HIT KO! (%d+ dmg)", eff, minDmg)
-					elseif avgDmg >= foeHp then
-						score = 70000 + prio * 5000 + acc * 3000 + avgDmg
-						tag = string.format("%.1fx · Likely KO (~%d dmg)", eff, avgDmg)
+						tag = string.format("%.1fx · 1-HIT KO! (%d+ dmg)", eff, effMin)
+					elseif effAvg >= foeHp then
+						score = 70000 + prio * 5000 + acc * 3000 + effAvg
+						tag = string.format("%.1fx · Likely KO (~%d dmg)", eff, effAvg)
 					else
 						local prioBonus = (not iOutspeed and surviveHits <= 1.2 and prio > 0) and 8000 or (prio * 150)
-						score = (avgDmg * acc) + prioBonus
-						if mData.recoil and surviveHits <= 1.5 then score = score * 0.75 end
-						tag = string.format("%.1fx · ~%d dmg (%.0f%% acc)", eff, avgDmg, acc * 100)
+						score = (effAvg * acc) + prioBonus
+						tag = string.format("%.1fx · ~%d dmg (%.0f%% acc)", eff, effAvg, acc * 100)
 					end
 				elseif mData.cat == "sta" then
-					if (mData.heal or mData.drain or tostring(mv.id):lower():find("recover") or tostring(mv.id):lower():find("cura")) and (myHp / myMaxHp) < 0.45 and surviveHits >= 1.1 then
+					if (mData.heal or mData.drain) and (myHp / myMaxHp) < 0.45 and surviveHits >= 1.1 then
 						score, tag = 45000, "Tactical Heal"
-					elseif mData.status and not foeMon.status and surviveHits >= 2.2 then
+					elseif mData.status and foeMon and not foeMon.status and surviveHits >= 2.2 then
 						score, tag = 12000 * acc, "Inflict " .. tostring(mData.status)
 					elseif mData.boosts and surviveHits >= 2.5 then
 						score, tag = 9000, "Setup Boost"
@@ -560,7 +470,7 @@ function AI.bestMoveFor(myMon, foeMon, blocked)
 				end
 
 				if not best or score > best.score then
-					best = { slot = slot, name = mData.name or mv.id, score = score, minDmg = minDmg, avgDmg = avgDmg, eff = eff, tag = tag, isKO = (minDmg >= foeHp) }
+					best = { slot = slot, name = mData.name or mv.id, score = score, minDmg = minDmg, avgDmg = avgDmg, eff = eff, tag = tag, isKO = (math.floor(minDmg * math.max(1, cfg.dmgMult)) >= foeHp) }
 				end
 			end
 		end
@@ -633,12 +543,16 @@ function AI.shouldCatchWild(foeMon)
 	return false, ""
 end
 
-function AI.decideAction(playerMon, foeMon, ctx)
+function AI.decideAction(selfUI, playerMon, _bag, ctx)
 	ctx = ctx or {}
+	-- CRITICAL FIX: BattleUI.ChooseAction receives (self, playerMon, bag, ctx) — foeMon is self.boxes.foe.mon or ctx.foeParty[1]!
+	local foeMon = (selfUI and selfUI.boxes and selfUI.boxes.foe and selfUI.boxes.foe.mon)
+		or (ctx.foeParty and ctx.foeParty[1])
+		or nil
 	local party = ctx.playerParty or (Mod.Save and Mod.Save.G and Mod.Save.G.party) or {}
 	local curIdx = table.find(party, playerMon) or 1
 
-	if ctx.wild and not ctx.onlyFight then
+	if ctx.wild and not ctx.onlyFight and foeMon then
 		local wantCatch, why = AI.shouldCatchWild(foeMon)
 		if wantCatch then
 			local fKey = tostring(foeMon.species) .. "_" .. tostring(foeMon.level) .. "_" .. why
@@ -658,8 +572,8 @@ function AI.decideAction(playerMon, foeMon, ctx)
 	end
 
 	local bestMove = AI.bestMoveFor(playerMon, foeMon, ctx.blocked)
-	local myHp = tonumber(playerMon.hp) or 1
-	local myMaxHp = math.max(1, tonumber(playerMon.stats and playerMon.stats.hp) or myHp)
+	local myHp = tonumber(playerMon and playerMon.hp) or 1
+	local myMaxHp = math.max(1, tonumber(playerMon and playerMon.stats and playerMon.stats.hp) or myHp)
 	local hpPct = (myHp / myMaxHp) * 100
 	local foeThreat, foeEff = AI.estimateFoeThreat(foeMon, playerMon)
 	local outspeeds = AI.effectiveSpeed(playerMon) >= AI.effectiveSpeed(foeMon)
@@ -677,7 +591,7 @@ function AI.decideAction(playerMon, foeMon, ctx)
 		end
 	end
 
-	if cfg.smartSwitch and not ctx.onlyFight and #party > 1 then
+	if cfg.smartSwitch and not ctx.onlyFight and #party > 1 and foeMon then
 		local walled = (not bestMove) or (bestMove.eff <= 0.5 and not bestMove.isKO)
 		local lethalDanger = (not outspeeds) and (foeThreat >= myHp) and (foeEff >= 2)
 		if walled or lethalDanger then
@@ -722,18 +636,28 @@ function Quest.resolveTarget()
 	local tx, ty = tonumber(tgt.x), tonumber(tgt.y)
 	local isNpc = (tgt.npc ~= nil)
 
-	-- 1. Resolve NPC coordinates directly from MapData[mapName] or Save.G.npcPos
-	if isNpc and type(Mod.MapData) == "table" then
+	-- 1. Check live Overworld.state.npcs first (catches dynamic quest NPCs like aluno1/aluno2/aluno3!)
+	if isNpc and Mod.Overworld and Mod.Overworld.state and type(Mod.Overworld.state.npcs) == "table" then
+		if not tgt.map or tgt.map == curMap then
+			for _, n in ipairs(Mod.Overworld.state.npcs) do
+				if n and (n.id == tgt.npc or n.name == tgt.npc) and n.x and n.y then
+					mapName, tx, ty = curMap, tonumber(n.x), tonumber(n.y)
+					break
+				end
+			end
+		end
+	end
+
+	-- 2. Resolve NPC coordinates from MapData[mapName] or Save.G.npcPos
+	if isNpc and (not tx or not ty) and type(Mod.MapData) == "table" then
 		local function findIn(mk, md)
-			if type(md) ~= "table" or type(md.npcs) ~= "table" then return nil end
+			if type(md) ~= "table" then return nil end
 			if G.npcPos and G.npcPos[mk .. "." .. tostring(tgt.npc)] then
 				local p = G.npcPos[mk .. "." .. tostring(tgt.npc)]
 				return mk, tonumber(p.x), tonumber(p.y)
 			end
-			for _, n in ipairs(md.npcs) do
-				if n and (n.id == tgt.npc or n.name == tgt.npc) then
-					return mk, tonumber(n.x), tonumber(n.y)
-				end
+			for _, n in ipairs(md.npcs or {}) do
+				if n and (n.id == tgt.npc or n.name == tgt.npc) then return mk, tonumber(n.x), tonumber(n.y) end
 			end
 			return nil
 		end
@@ -749,7 +673,7 @@ function Quest.resolveTarget()
 		end
 	end
 
-	-- 2. If target only specifies a destination map (e.g. "Cross Wisteria Forest to Konoha"), resolve entry/spawn tile
+	-- 3. Map-only target fallback (spawn / first warp / center)
 	if mapName and (not tx or not ty) then
 		local md = getMapEntry(mapName)
 		if md then
@@ -769,11 +693,64 @@ function Quest.resolveTarget()
 	return nil, objText
 end
 
-function Quest.teleportToTarget()
+function Quest.walkToTarget()
 	local G = Mod.Save and Mod.Save.G
-	if not G or G.inBattle or not Mod.Overworld or not Mod.Overworld.load then return false, "Busy / in battle" end
+	if not G or G.inBattle then return false, "In battle / busy" end
 	local tgt, objText = Quest.resolveTarget()
 	if not tgt then return false, "No target: " .. tostring(objText) end
+
+	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
+	if curMap and tgt.map and curMap ~= tgt.map then
+		-- Different map: warp to destination map first, then walk to target
+		return Quest.teleportToTarget()
+	end
+
+	local ch = LocalPlayer.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum then return Quest.teleportToTarget() end
+
+	-- Try finding 3D NPC model or ObjectiveHUD arrow in Workspace
+	local destPos: Vector3? = nil
+	if tgt.npc then
+		local npcKey = tostring(tgt.npc):lower()
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if (d:IsA("Model") or d:IsA("BasePart")) and d.Name:lower():find(npcKey, 1, true) then
+				local p = d:IsA("Model") and d:GetPivot().Position or (d :: BasePart).Position
+				if (p - hrp.Position).Magnitude < 600 then
+					destPos = p
+					break
+				end
+			end
+		end
+	end
+
+	-- Fallback: compute tile offset relative to player's current grid location (G.location.x, G.location.y)
+	if not destPos and G.location and G.location.x and G.location.y then
+		local tileStuds = 4
+		local dx = (tgt.x - tonumber(G.location.x)) * tileStuds
+		local dz = (tgt.y - tonumber(G.location.y)) * tileStuds
+		destPos = hrp.Position + Vector3.new(dx, 0, dz)
+	end
+
+	if destPos then
+		local dist = (destPos - hrp.Position).Magnitude
+		if dist <= 7 then
+			if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+			return true, string.format("Reached %s — talking!", tostring(tgt.npc or tgt.map))
+		end
+		hum:MoveTo(destPos)
+		return true, string.format("Walking → %s (%.0f studs)", tostring(tgt.npc or tgt.map), dist)
+	end
+	return Quest.teleportToTarget()
+end
+
+function Quest.teleportToTarget()
+	local G = Mod.Save and Mod.Save.G
+	if not G or G.inBattle or not Mod.Overworld or not Mod.Overworld.load then return false, "In battle / busy" end
+	local tgt, objText = Quest.resolveTarget()
+	if not tgt then return false, "No target: " .. tostring(objText) end
+
 	local px, py, dir = tgt.x, tgt.y, "up"
 	if tgt.isNpc then
 		local md = getMapEntry(tgt.map)
@@ -785,11 +762,14 @@ function Quest.teleportToTarget()
 			end
 		end
 	end
+
 	local ok = pcall(Mod.Overworld.load, tgt.map, px, py, dir)
 	if ok then
 		State.lastQuestTp = os.clock()
-		task.delay(0.3, function()
-			if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+		task.delay(0.35, function()
+			if Mod.Input and Mod.Input.pressed then
+				pcall(function() Mod.Input.pressed:Fire("A") end)
+			end
 		end)
 		return true, string.format("TP → %s (%d,%d)", tgt.map, px, py)
 	end
@@ -825,8 +805,7 @@ local function useXpItemsOnSlot(slotIdx: number)
 	if not mon or not mon.uid then return 0 end
 	local used = 0
 	for _, itemId in ipairs({ "xp_nivel", "xp_gg", "xp_g", "xp_m", "xp_p" }) do
-		local qty = tonumber(G.bag[itemId]) or 0
-		if qty > 0 then
+		if (tonumber(G.bag[itemId]) or 0) > 0 then
 			local ok = pcall(function() return rf:InvokeServer(mon.uid, itemId, HttpService:GenerateGUID(false), 1) end)
 			if ok then used += 1 end
 		end
@@ -848,7 +827,7 @@ local function raidStep()
 end
 
 -- ============================================================================
--- INSTALL HOOKS (Formulas + BattleUI + Fast Battle)
+-- HOOKS (Formulas + BattleUI + Fast Battle)
 -- ============================================================================
 local function installHooks()
 	if Mod.Formulas then
@@ -881,12 +860,11 @@ local function installHooks()
 				local defIsP = defB and defB.mon and isPlayerMon(defB.mon)
 				if cfg.alwaysCrit and atkIsP then
 					o = table.clone(opts or {})
-					o.critAdd = 3
-					o.noCrit = false
+					o.critAdd = 3; o.noCrit = false
 				end
 				local dmg, crit, eff = State.orig.damage(atkB, defB, move, o)
 				if atkIsP and cfg.dmgMult ~= 1 and type(dmg) == "number" and dmg > 0 then
-					dmg = math.max(1, math.floor(dmg * cfg.dmgMult))
+					dmg = math.max(1, math.floor(dmg * math.clamp(tonumber(cfg.dmgMult) or 1, 1, 1000000)))
 				elseif defIsP and not atkIsP and cfg.enemyDmgMult ~= 1 and type(dmg) == "number" then
 					dmg = math.max(0, math.floor(dmg * cfg.enemyDmgMult))
 				end
@@ -898,15 +876,15 @@ local function installHooks()
 	if Mod.BattleUI then
 		if not State.orig.ChooseAction and Mod.BattleUI.ChooseAction then
 			State.orig.ChooseAction = Mod.BattleUI.ChooseAction
-			Mod.BattleUI.ChooseAction = function(self, playerMon, foeMon, ctx)
+			Mod.BattleUI.ChooseAction = function(self, playerMon, bag, ctx)
 				if cfg.geniusAI then
-					local ok, action = pcall(AI.decideAction, playerMon, foeMon, ctx)
+					local ok, action = pcall(AI.decideAction, self, playerMon, bag, ctx)
 					if ok and type(action) == "table" then
 						task.wait(math.max(0.03, tonumber(cfg.thinkDelay) or 0.12))
 						return action
 					end
 				end
-				return State.orig.ChooseAction(self, playerMon, foeMon, ctx)
+				return State.orig.ChooseAction(self, playerMon, bag, ctx)
 			end
 		end
 		if not State.orig.ChooseSwitch and Mod.BattleUI.ChooseSwitch then
@@ -950,429 +928,498 @@ local function restoreHooks()
 end
 
 -- ============================================================================
--- X-HUB PREMIUM UI (Matching Anime Pixel Legend X-HUB Layout & Theme)
+-- EXACT ANIME PIXEL LEGEND X-HUB UI ENGINE
 -- ============================================================================
-local TH = {
-	bg = Color3.fromRGB(13, 16, 24),
-	side = Color3.fromRGB(16, 20, 30),
-	card = Color3.fromRGB(22, 27, 41),
-	card2 = Color3.fromRGB(29, 36, 54),
-	stroke = Color3.fromRGB(45, 56, 82),
-	accent = Color3.fromRGB(88, 166, 255),
-	mint = Color3.fromRGB(46, 229, 157),
-	text = Color3.fromRGB(240, 244, 255),
-	dim = Color3.fromRGB(148, 163, 184),
+local THEME = {
+	Bg = Color3.fromRGB(13, 15, 22),
+	Sidebar = Color3.fromRGB(17, 20, 29),
+	Header = Color3.fromRGB(16, 19, 28),
+	Card = Color3.fromRGB(22, 26, 38),
+	CardHover = Color3.fromRGB(28, 33, 48),
+	Input = Color3.fromRGB(15, 18, 27),
+	Border = Color3.fromRGB(40, 47, 68),
+	Text = Color3.fromRGB(241, 245, 253),
+	Muted = Color3.fromRGB(148, 160, 186),
+	Accent = Color3.fromRGB(99, 102, 241),
+	AccentBright = Color3.fromRGB(129, 140, 248),
+	Cyan = Color3.fromRGB(56, 189, 248),
+	Green = Color3.fromRGB(34, 197, 94),
+	Amber = Color3.fromRGB(245, 158, 11),
+	Red = Color3.fromRGB(239, 68, 68),
+	ToggleOff = Color3.fromRGB(46, 53, 74),
 }
 
-local SG = Instance.new("ScreenGui")
-SG.Name = "XHubAniemonUI"
-SG.ResetOnSpawn = false
-SG.DisplayOrder = 999
-SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-SG.Parent = uiRoot
+local function mk(cls: string, props: { [string]: any }, parent: Instance?): any
+	local inst: any = Instance.new(cls)
+	for k, v in pairs(props) do inst[k] = v end
+	if parent then inst.Parent = parent end
+	return inst
+end
+local function corner(p: Instance, r: number) mk("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+local function stroke(p: Instance, col: Color3, th: number)
+	return mk("UIStroke", { Color = col, Thickness = th, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, p)
+end
+local function tw(inst: Instance, dur: number, props: { [string]: any })
+	pcall(function() TweenService:Create(inst, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play() end)
+end
 
-local function mkCorner(p, r) Instance.new("UICorner", p).CornerRadius = UDim.new(0, r or 10) end
-local function mkStroke(p, col, th) local s = Instance.new("UIStroke", p); s.Color = col or TH.stroke; s.Thickness = th or 1; return s end
+local function buildXLogo(parent: Instance, sizePx: number, pos: UDim2): Frame
+	local box: Frame = mk("Frame", {
+		Size = UDim2.fromOffset(sizePx, sizePx), Position = pos,
+		BackgroundColor3 = Color3.fromRGB(14, 17, 27), BorderSizePixel = 0, ClipsDescendants = true,
+	}, parent)
+	corner(box, math.max(8, math.floor(sizePx * 0.28)))
+	mk("UIGradient", { Rotation = 135, Color = ColorSequence.new(Color3.fromRGB(28, 34, 54), Color3.fromRGB(10, 12, 20)) }, box)
+	local ring = stroke(box, Color3.new(1, 1, 1), 1.8)
+	mk("UIGradient", { Rotation = 45, Color = ColorSequence.new(THEME.Accent, THEME.Cyan) }, ring)
+
+	local innerDim = math.floor(sizePx * 0.56)
+	local diamond = mk("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(innerDim, innerDim), Rotation = 45, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
+	}, box)
+	corner(diamond, math.max(3, math.floor(sizePx * 0.09)))
+	local dStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.72, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, diamond)
+	mk("UIGradient", { Rotation = 45, Color = ColorSequence.new(THEME.Accent, THEME.Cyan) }, dStroke)
+
+	local backBlade = mk("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(math.max(3, math.floor(sizePx * 0.14)), math.floor(sizePx * 0.68)), Rotation = 36,
+		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 2,
+	}, box)
+	corner(backBlade, 2)
+	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(THEME.Cyan, THEME.Accent) }, backBlade)
+
+	local frontW = math.max(4, math.floor(sizePx * 0.17))
+	local frontH = math.floor(sizePx * 0.72)
+	local cutout = mk("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(frontW + 4, frontH - 2), Rotation = -36,
+		BackgroundColor3 = Color3.fromRGB(14, 17, 27), BorderSizePixel = 0, ZIndex = 3,
+	}, box)
+	corner(cutout, 3)
+
+	local frontBlade = mk("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(frontW, frontH), Rotation = -36,
+		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 4,
+	}, box)
+	corner(frontBlade, 2)
+	mk("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(228, 236, 255)),
+			ColorSequenceKeypoint.new(1, THEME.AccentBright),
+		}),
+	}, frontBlade)
+	return box
+end
+
+local hubGui: ScreenGui = mk("ScreenGui", { Name = "XHubAniemonUI", ResetOnSpawn = false, DisplayOrder = 9999, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, uiRoot)
+local toggleGui: ScreenGui = mk("ScreenGui", { Name = "XHubAniemonToggle", ResetOnSpawn = false, DisplayOrder = 10001, IgnoreGuiInset = true, Enabled = false }, uiRoot)
+local toastGui: ScreenGui = mk("ScreenGui", { Name = "XHubAniemonToasts", ResetOnSpawn = false, DisplayOrder = 10002, IgnoreGuiInset = true }, uiRoot)
+
+local toastStack = mk("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(290, 220), BackgroundTransparency = 1 }, toastGui)
+mk("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 6) }, toastStack)
+
+local function toast(msg: string, col: Color3?)
+	local card = mk("Frame", { Size = UDim2.fromOffset(280, 36), BackgroundColor3 = THEME.Card, BorderSizePixel = 0 }, toastStack)
+	corner(card, 9); stroke(card, col or THEME.Accent, 1.2)
+	mk("TextLabel", { Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = msg, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+	task.delay(2.4, function() if card.Parent then card:Destroy() end end)
+end
 
 -- Top-center Tactical HUD
-local hud = Instance.new("Frame")
-hud.Size = UDim2.fromOffset(440, 52)
-hud.Position = UDim2.new(0.5, -220, 0, 10)
-hud.BackgroundColor3 = TH.bg
-hud.BackgroundTransparency = 0.1
-hud.Visible = cfg.tacticalHUD
-hud.Parent = SG
-mkCorner(hud, 12); mkStroke(hud, TH.mint, 1.2)
+local hud = mk("Frame", { Size = UDim2.fromOffset(450, 52), Position = UDim2.new(0.5, -225, 0, 10), BackgroundColor3 = THEME.Bg, BackgroundTransparency = 0.08, Visible = cfg.tacticalHUD }, hubGui)
+corner(hud, 12); stroke(hud, THEME.Accent, 1.3)
 State.ui.hudFrame = hud
+State.ui.hudTitle = mk("TextLabel", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 5), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = THEME.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Text = "X-HUB GENIUS AI  ·  Ready" }, hud)
+State.ui.hudSub = mk("TextLabel", { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 27), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = THEME.Muted, TextXAlignment = Enum.TextXAlignment.Left, Text = "Simulating exact damage, effectiveness, speed & switch counters" }, hud)
 
-local hudT = Instance.new("TextLabel")
-hudT.Size = UDim2.new(1, -20, 0, 22); hudT.Position = UDim2.fromOffset(10, 5)
-hudT.BackgroundTransparency = 1; hudT.Font = Enum.Font.GothamBold; hudT.TextSize = 13
-hudT.TextColor3 = TH.mint; hudT.TextXAlignment = Enum.TextXAlignment.Left
-hudT.Text = "X-HUB GENIUS AI  ·  Ready"
-hudT.Parent = hud; State.ui.hudTitle = hudT
+-- Main APL-style Window
+local win = mk("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(660, 448), BackgroundColor3 = THEME.Bg, BorderSizePixel = 0, Active = true, Draggable = true,
+}, hubGui)
+corner(win, 14); stroke(win, THEME.Border, 1.3)
+local winScale: UIScale = mk("UIScale", { Scale = 1 }, win)
 
-local hudS = Instance.new("TextLabel")
-hudS.Size = UDim2.new(1, -20, 0, 18); hudS.Position = UDim2.fromOffset(10, 27)
-hudS.BackgroundTransparency = 1; hudS.Font = Enum.Font.Gotham; hudS.TextSize = 11
-hudS.TextColor3 = TH.dim; hudS.TextXAlignment = Enum.TextXAlignment.Left
-hudS.Text = "Simulating exact damage, effectiveness, speed & switch counters"
-hudS.Parent = hud; State.ui.hudSub = hudS
+-- Header
+local header = mk("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = THEME.Header, BorderSizePixel = 0 }, win)
+corner(header, 14)
+mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = THEME.Header, BorderSizePixel = 0 }, header)
+mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
+buildXLogo(header, 30, UDim2.fromOffset(12, 10))
+mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
+mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.1.0", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
--- Floating X-HUB Pill
-local pill = Instance.new("TextButton")
-pill.Size = UDim2.fromOffset(92, 32)
-pill.Position = UDim2.new(0, 14, 0, 52)
-pill.BackgroundColor3 = TH.bg
-pill.Font = Enum.Font.GothamBold; pill.TextSize = 12; pill.TextColor3 = TH.mint
-pill.Text = "X-HUB"
-pill.Parent = SG
-mkCorner(pill, 999); mkStroke(pill, TH.accent, 1.3)
+local minBtn: TextButton = mk("TextButton", {
+	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
+	BackgroundColor3 = THEME.Card, Text = "–", TextColor3 = THEME.Muted, Font = Enum.Font.GothamBold, TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0,
+}, header)
+corner(minBtn, 7); stroke(minBtn, THEME.Border, 1)
 
--- Main Window (Left Sidebar + Content Area matching Anime Pixel Legend X-HUB)
-local win = Instance.new("Frame")
-win.Size = UDim2.fromOffset(620, 420)
-win.Position = UDim2.new(0.5, -310, 0.5, -210)
-win.BackgroundColor3 = TH.bg
-win.Active = true; win.Draggable = true
-win.Parent = SG
-mkCorner(win, 14); mkStroke(win, TH.stroke, 1.2)
+-- Sidebar
+local sidebar = mk("Frame", { Size = UDim2.new(0, 156, 1, -50), Position = UDim2.fromOffset(0, 50), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, win)
+corner(sidebar, 14)
+mk("Frame", { Size = UDim2.new(0, 14, 1, 0), Position = UDim2.new(1, -14, 0, 0), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, sidebar)
+mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 0), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, sidebar)
+mk("Frame", { Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, sidebar)
 
-pill.MouseButton1Click:Connect(function() win.Visible = not win.Visible end)
+local navScroll = mk("Frame", { Size = UDim2.new(1, -16, 1, -46), Position = UDim2.fromOffset(8, 10), BackgroundTransparency = 1 }, sidebar)
+mk("UIListLayout", { Padding = UDim.new(0, 5) }, navScroll)
+mk("TextLabel", { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 1, -28), BackgroundTransparency = 1, Text = "Toggle: RightShift", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11 }, sidebar)
 
--- Top Header
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 44)
-header.BackgroundColor3 = TH.side
-header.BorderSizePixel = 0
-header.Parent = win
-mkCorner(header, 14)
+-- Floating 44x44 Circular X-HUB Logo Toggle Button (Exact APL Style)
+local toggleBtn: TextButton = mk("TextButton", {
+	Name = "MinimizeButton", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0.5, -22, 0, 12),
+	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+}, toggleGui)
+local pillScale: UIScale = mk("UIScale", { Scale = 1 }, toggleBtn)
+buildXLogo(toggleBtn, 44, UDim2.fromOffset(0, 0))
+trackConn(toggleBtn.MouseEnter:Connect(function() tw(pillScale, 0.12, { Scale = 1.08 }) end))
+trackConn(toggleBtn.MouseLeave:Connect(function() tw(pillScale, 0.12, { Scale = 1 }) end))
 
-local hTitle = Instance.new("TextLabel")
-hTitle.Size = UDim2.new(1, -90, 1, 0); hTitle.Position = UDim2.fromOffset(16, 0)
-hTitle.BackgroundTransparency = 1; hTitle.Font = Enum.Font.GothamBold; hTitle.TextSize = 15
-hTitle.TextColor3 = TH.text; hTitle.TextXAlignment = Enum.TextXAlignment.Left
-hTitle.Text = "X-HUB  ·  Aniemon v1.0"
-hTitle.Parent = header
-
-local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.fromOffset(28, 24); minBtn.Position = UDim2.new(1, -38, 0.5, -12)
-minBtn.BackgroundColor3 = TH.card2; minBtn.Font = Enum.Font.GothamBold; minBtn.TextSize = 13
-minBtn.TextColor3 = TH.dim; minBtn.Text = "–"; minBtn.Parent = header
-mkCorner(minBtn, 6)
-minBtn.MouseButton1Click:Connect(function() win.Visible = false end)
-
--- Left Sidebar
-local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 148, 1, -52)
-sidebar.Position = UDim2.fromOffset(8, 48)
-sidebar.BackgroundColor3 = TH.side
-sidebar.Parent = win
-mkCorner(sidebar, 10); mkStroke(sidebar, TH.stroke, 1)
-
-local sideLay = Instance.new("UIListLayout", sidebar)
-sideLay.Padding = UDim.new(0, 5)
-local sidePad = Instance.new("UIPadding", sidebar)
-sidePad.PaddingTop = UDim.new(0, 8); sidePad.PaddingLeft = UDim.new(0, 7); sidePad.PaddingRight = UDim.new(0, 7)
-
--- UI Kit Helpers
-local UI = { pages = {}, btns = {} }
-
-function UI.tab(name: string)
-	local sf = Instance.new("ScrollingFrame")
-	sf.Size = UDim2.new(1, -172, 1, -56)
-	sf.Position = UDim2.fromOffset(164, 50)
-	sf.BackgroundTransparency = 1; sf.ScrollBarThickness = 4
-	sf.AutomaticCanvasSize = Enum.AutomaticSize.Y; sf.CanvasSize = UDim2.new(0, 0, 0, 0)
-	sf.Visible = false; sf.Parent = win
-	local lay = Instance.new("UIListLayout", sf); lay.Padding = UDim.new(0, 7)
-
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, 0, 0, 34); b.BackgroundColor3 = TH.card
-	b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.TextColor3 = TH.dim
-	b.Text = name; b.Parent = sidebar
-	mkCorner(b, 8)
-	b.MouseButton1Click:Connect(function()
-		for k, p in pairs(UI.pages) do p.Visible = (k == name) end
-		for k, tb in pairs(UI.btns) do
-			tb.BackgroundColor3 = (k == name) and TH.accent or TH.card
-			tb.TextColor3 = (k == name) and Color3.fromRGB(8, 14, 24) or TH.dim
-		end
-	end)
-	UI.pages[name] = sf; UI.btns[name] = b
-	return sf
-end
-
-function UI.section(parent, text)
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, -6, 0, 20); l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold; l.TextSize = 11.5; l.TextColor3 = TH.accent
-	l.TextXAlignment = Enum.TextXAlignment.Left; l.Text = string.upper(text)
-	l.Parent = parent
-end
-
-function UI.toggle(parent, label, desc, key, cb)
-	local row = Instance.new("TextButton")
-	row.Size = UDim2.new(1, -6, 0, 44); row.BackgroundColor3 = TH.card; row.Text = ""; row.Parent = parent
-	mkCorner(row, 9); mkStroke(row, TH.stroke, 1)
-
-	local l1 = Instance.new("TextLabel")
-	l1.Size = UDim2.new(1, -68, 0, 19); l1.Position = UDim2.fromOffset(12, 4)
-	l1.BackgroundTransparency = 1; l1.Font = Enum.Font.GothamBold; l1.TextSize = 12.5
-	l1.TextColor3 = TH.text; l1.TextXAlignment = Enum.TextXAlignment.Left; l1.Text = label; l1.Parent = row
-
-	local l2 = Instance.new("TextLabel")
-	l2.Size = UDim2.new(1, -68, 0, 15); l2.Position = UDim2.fromOffset(12, 24)
-	l2.BackgroundTransparency = 1; l2.Font = Enum.Font.Gotham; l2.TextSize = 10.5
-	l2.TextColor3 = TH.dim; l2.TextXAlignment = Enum.TextXAlignment.Left; l2.Text = desc; l2.Parent = row
-
-	local b = Instance.new("TextLabel")
-	b.Size = UDim2.fromOffset(44, 22); b.Position = UDim2.new(1, -54, 0.5, -11)
-	b.Font = Enum.Font.GothamBold; b.TextSize = 11; b.Parent = row; mkCorner(b, 6)
-
-	local function ref()
-		local on = cfg[key] == true
-		b.BackgroundColor3 = on and TH.mint or TH.card2
-		b.TextColor3 = on and Color3.fromRGB(6, 20, 14) or TH.dim
-		b.Text = on and "ON" or "OFF"
+local hubVisible = true
+local function setHubVisible(show: boolean)
+	hubVisible = show
+	if show then
+		toggleGui.Enabled = false; win.Visible = true
+		winScale.Scale = 0.93; tw(winScale, 0.16, { Scale = 1 })
+	else
+		tw(winScale, 0.12, { Scale = 0.93 })
+		task.delay(0.13, function()
+			if not hubVisible then
+				win.Visible = false; toggleGui.Enabled = true
+				pillScale.Scale = 0.85; tw(pillScale, 0.16, { Scale = 1 })
+			end
+		end)
 	end
-	ref()
-	row.MouseButton1Click:Connect(function()
-		cfg[key] = not cfg[key]; ref()
-		if cb then pcall(cb, cfg[key]) end
-	end)
 end
 
-function UI.cycle(parent, label, options, key)
-	local row = Instance.new("TextButton")
-	row.Size = UDim2.new(1, -6, 0, 36); row.BackgroundColor3 = TH.card; row.Text = ""; row.Parent = parent
-	mkCorner(row, 9); mkStroke(row, TH.stroke, 1)
+trackConn(minBtn.MouseButton1Click:Connect(function() setHubVisible(false) end))
+trackConn(toggleBtn.MouseButton1Click:Connect(function() setHubVisible(true) end))
+trackConn(UserInputService.InputBegan:Connect(function(i, gp)
+	if not gp and i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode == Enum.KeyCode.RightShift then
+		if UserInputService:GetFocusedTextBox() == nil then setHubVisible(not hubVisible) end
+	end
+end))
 
-	local l1 = Instance.new("TextLabel")
-	l1.Size = UDim2.new(1, -138, 1, 0); l1.Position = UDim2.fromOffset(12, 0)
-	l1.BackgroundTransparency = 1; l1.Font = Enum.Font.GothamBold; l1.TextSize = 12.5
-	l1.TextColor3 = TH.text; l1.TextXAlignment = Enum.TextXAlignment.Left; l1.Text = label; l1.Parent = row
+-- APL UI Kit Components
+local kit = { pages = {}, navBtns = {}, ordN = 0 }
+local function nextOrd() kit.ordN += 1 return kit.ordN end
 
-	local v = Instance.new("TextLabel")
-	v.Size = UDim2.fromOffset(120, 24); v.Position = UDim2.new(1, -128, 0.5, -12)
-	v.BackgroundColor3 = TH.card2; v.Font = Enum.Font.GothamBold; v.TextSize = 11
-	v.TextColor3 = TH.accent; v.Parent = row; mkCorner(v, 6)
+function kit.tab(name: string)
+	local page: ScrollingFrame = mk("ScrollingFrame", {
+		Size = UDim2.new(1, -172, 1, -64), Position = UDim2.fromOffset(164, 58),
+		BackgroundTransparency = 1, ScrollBarThickness = 4, ScrollBarImageColor3 = THEME.Border,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false,
+	}, win)
+	mk("UIListLayout", { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+	mk("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10) }, page)
 
-	local idx = 1
-	for i, o in ipairs(options) do if o.v == cfg[key] then idx = i break end end
-	v.Text = options[idx].t
-	row.MouseButton1Click:Connect(function()
-		idx = (idx % #options) + 1; cfg[key] = options[idx].v; v.Text = options[idx].t
-	end)
+	local nb: TextButton = mk("TextButton", {
+		Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = THEME.Card, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+	}, navScroll)
+	corner(nb, 9)
+	local bar = mk("Frame", { Size = UDim2.new(0, 3, 0, 18), Position = UDim2.new(0, 0, 0.5, -9), BackgroundColor3 = THEME.Accent, BorderSizePixel = 0, Visible = false }, nb)
+	corner(bar, 2)
+	local lbl = mk("TextLabel", { Size = UDim2.new(1, -18, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = name, TextColor3 = THEME.Muted, Font = Enum.Font.GothamBold, TextSize = 12.5, TextXAlignment = Enum.TextXAlignment.Left }, nb)
+
+	trackConn(nb.MouseButton1Click:Connect(function()
+		for k, p in pairs(kit.pages) do p.Visible = (k == name) end
+		for k, info in pairs(kit.navBtns) do
+			local on = (k == name)
+			tw(info.btn, 0.12, { BackgroundColor3 = on and THEME.CardHover or THEME.Sidebar })
+			info.lbl.TextColor3 = on and THEME.Text or THEME.Muted
+			info.bar.Visible = on
+		end
+	end))
+	kit.pages[name] = page
+	kit.navBtns[name] = { btn = nb, lbl = lbl, bar = bar }
+	return page
 end
 
-function UI.input(parent, label, placeholder, key)
-	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, -6, 0, 38); row.BackgroundColor3 = TH.card; row.Parent = parent
-	mkCorner(row, 9); mkStroke(row, TH.stroke, 1)
-
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(0, 130, 1, 0); l.Position = UDim2.fromOffset(12, 0)
-	l.BackgroundTransparency = 1; l.Font = Enum.Font.GothamBold; l.TextSize = 12
-	l.TextColor3 = TH.text; l.TextXAlignment = Enum.TextXAlignment.Left; l.Text = label; l.Parent = row
-
-	local tb = Instance.new("TextBox")
-	tb.Size = UDim2.new(1, -152, 0, 26); tb.Position = UDim2.new(0, 142, 0.5, -13)
-	tb.BackgroundColor3 = TH.card2; tb.Font = Enum.Font.Code; tb.TextSize = 11.5
-	tb.TextColor3 = TH.text; tb.PlaceholderText = placeholder; tb.PlaceholderColor3 = TH.dim
-	tb.Text = tostring(cfg[key] or ""); tb.ClearTextOnFocus = false; tb.Parent = row
-	mkCorner(tb, 6)
-	tb.FocusLost:Connect(function() cfg[key] = tb.Text end)
+function kit.section(page: ScrollingFrame, title: string)
+	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = string.upper(title), TextColor3 = THEME.AccentBright, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = nextOrd() }, page)
 end
 
-function UI.button(parent, label, cb)
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, -6, 0, 34); b.BackgroundColor3 = TH.card2
-	b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.TextColor3 = TH.mint
-	b.Text = label; b.Parent = parent
-	mkCorner(b, 8); mkStroke(b, TH.mint, 1)
-	b.MouseButton1Click:Connect(function() pcall(cb, b) end)
+function kit.toggle(page: ScrollingFrame, title: string, desc: string, key: string, cb: ((boolean) -> ())?)
+	local card: TextButton = mk("TextButton", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = THEME.Card, Text = "", AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextOrd() }, page)
+	corner(card, 10); stroke(card, THEME.Border, 1)
+	mk("TextLabel", { Size = UDim2.new(1, -76, 0, 17), Position = UDim2.fromOffset(14, 7), BackgroundTransparency = 1, Text = title, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+	mk("TextLabel", { Size = UDim2.new(1, -76, 0, 15), Position = UDim2.fromOffset(14, 26), BackgroundTransparency = 1, Text = desc, TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+
+	local track = mk("Frame", { Size = UDim2.fromOffset(42, 22), Position = UDim2.new(1, -56, 0.5, -11), BackgroundColor3 = cfg[key] and THEME.Accent or THEME.ToggleOff, BorderSizePixel = 0 }, card)
+	corner(track, 11)
+	local knob = mk("Frame", { Size = UDim2.fromOffset(16, 16), Position = cfg[key] and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, track)
+	corner(knob, 8)
+
+	trackConn(card.MouseEnter:Connect(function() tw(card, 0.12, { BackgroundColor3 = THEME.CardHover }) end))
+	trackConn(card.MouseLeave:Connect(function() tw(card, 0.12, { BackgroundColor3 = THEME.Card }) end))
+	trackConn(card.MouseButton1Click:Connect(function()
+		cfg[key] = not cfg[key]
+		local on = cfg[key] == true
+		tw(track, 0.14, { BackgroundColor3 = on and THEME.Accent or THEME.ToggleOff })
+		tw(knob, 0.14, { Position = on and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3) })
+		if cb then pcall(cb, on) end
+	end))
+end
+
+function kit.segmented(page: ScrollingFrame, title: string, desc: string, opts: { { t: string, v: any } }, key: string, cb: ((any) -> ())?)
+	local card = mk("Frame", { Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = THEME.Card, BorderSizePixel = 0, LayoutOrder = nextOrd() }, page)
+	corner(card, 10); stroke(card, THEME.Border, 1)
+	mk("TextLabel", { Size = UDim2.new(1, -28, 0, 17), Position = UDim2.fromOffset(14, 6), BackgroundTransparency = 1, Text = title, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	mk("TextLabel", { Size = UDim2.new(1, -28, 0, 14), Position = UDim2.fromOffset(14, 23), BackgroundTransparency = 1, Text = desc, TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, card)
+
+	local bar = mk("Frame", { Size = UDim2.new(1, -28, 0, 26), Position = UDim2.new(0, 14, 1, -33), BackgroundColor3 = THEME.Input, BorderSizePixel = 0 }, card)
+	corner(bar, 8); stroke(bar, THEME.Border, 1)
+	mk("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, bar)
+	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4) }, bar)
+
+	local btns = {}
+	local n = math.max(1, #opts)
+	for _, opt in ipairs(opts) do
+		local b: TextButton = mk("TextButton", {
+			Size = UDim2.new(1 / n, -((n - 1) * 4) / n, 1, 0),
+			BackgroundColor3 = (cfg[key] == opt.v) and THEME.Accent or THEME.Input,
+			Text = opt.t, TextColor3 = (cfg[key] == opt.v) and Color3.new(1, 1, 1) or THEME.Muted,
+			Font = Enum.Font.GothamBold, TextSize = 11, AutoButtonColor = false, BorderSizePixel = 0,
+		}, bar)
+		corner(b, 6)
+		table.insert(btns, { opt = opt, btn = b })
+		trackConn(b.MouseButton1Click:Connect(function()
+			cfg[key] = opt.v
+			for _, it in ipairs(btns) do
+				local on = (it.opt.v == cfg[key])
+				tw(it.btn, 0.12, { BackgroundColor3 = on and THEME.Accent or THEME.Input })
+				it.btn.TextColor3 = on and Color3.new(1, 1, 1) or THEME.Muted
+			end
+			if cb then pcall(cb, opt.v) end
+		end))
+	end
+end
+
+function kit.input(page: ScrollingFrame, title: string, desc: string, placeholder: string, key: string, onCommit: ((string) -> ())?)
+	local card = mk("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundColor3 = THEME.Card, BorderSizePixel = 0, LayoutOrder = nextOrd() }, page)
+	corner(card, 10); stroke(card, THEME.Border, 1)
+	mk("TextLabel", { Size = UDim2.new(1, -28, 0, 16), Position = UDim2.fromOffset(14, 6), BackgroundTransparency = 1, Text = title, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 12.5, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	mk("TextLabel", { Size = UDim2.new(1, -28, 0, 13), Position = UDim2.fromOffset(14, 21), BackgroundTransparency = 1, Text = desc, TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	local tb: TextBox = mk("TextBox", {
+		Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 1, -30),
+		BackgroundColor3 = THEME.Input, Text = tostring(cfg[key] or ""), PlaceholderText = placeholder,
+		TextColor3 = THEME.Text, PlaceholderColor3 = THEME.Muted, Font = Enum.Font.Code, TextSize = 11.5, ClearTextOnFocus = false, BorderSizePixel = 0,
+	}, card)
+	corner(tb, 6); stroke(tb, THEME.Border, 1)
+	trackConn(tb.FocusLost:Connect(function()
+		if onCommit then pcall(onCommit, tb.Text) else cfg[key] = tb.Text end
+	end))
+	return tb
+end
+
+function kit.button(page: ScrollingFrame, title: string, desc: string, btnText: string, accent: Color3?, cb: (TextButton) -> ())
+	local card = mk("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = THEME.Card, BorderSizePixel = 0, LayoutOrder = nextOrd() }, page)
+	corner(card, 10); stroke(card, THEME.Border, 1)
+	mk("TextLabel", { Size = UDim2.new(1, -138, 0, 17), Position = UDim2.fromOffset(14, 6), BackgroundTransparency = 1, Text = title, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 12.5, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	mk("TextLabel", { Size = UDim2.new(1, -138, 0, 14), Position = UDim2.fromOffset(14, 25), BackgroundTransparency = 1, Text = desc, TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	local b: TextButton = mk("TextButton", {
+		Size = UDim2.fromOffset(116, 28), Position = UDim2.new(1, -128, 0.5, -14),
+		BackgroundColor3 = accent or THEME.Accent, Text = btnText, TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold, TextSize = 11.5, AutoButtonColor = false, BorderSizePixel = 0,
+	}, card)
+	corner(b, 7)
+	trackConn(b.MouseButton1Click:Connect(function() pcall(cb, b) end))
 	return b
 end
 
 -- ============================================================================
 -- POPULATE ALL 6 TABS
 -- ============================================================================
-local tAI = UI.tab("Genius AI")
-local tMods = UI.tab("Combat Mods")
-local tWild = UI.tab("Wild & Quest")
-local tRaid = UI.tab("Raids & Bosses")
-local tParty = UI.tab("Party & Bag")
-local tWorld = UI.tab("World & Misc")
+local tAI = kit.tab("Genius AI")
+local tMods = kit.tab("Combat Mods")
+local tWild = kit.tab("Wild & Quest")
+local tRaid = kit.tab("Raids & Bosses")
+local tParty = kit.tab("Party & Bag")
+local tWorld = kit.tab("World & Misc")
 
 -- 1. Genius AI
-UI.section(tAI, "Tactical Battle Engine")
-UI.toggle(tAI, "Enable Genius Battle AI", "Exact damage sim, STAB, effectiveness, speed & 1-Hit KO", "geniusAI")
-UI.toggle(tAI, "Show Live Tactical HUD", "Top-center banner showing live AI math & move picks", "tacticalHUD", function(on)
+kit.section(tAI, "Tactical Battle Engine")
+kit.toggle(tAI, "Enable Genius Battle AI", "Exact damage sim, STAB, effectiveness, speed & 1-Hit KO", "geniusAI")
+kit.toggle(tAI, "Show Live Tactical HUD", "Top-center banner showing live AI move & damage math", "tacticalHUD", function(on)
 	if State.ui.hudFrame then State.ui.hudFrame.Visible = on end
 end)
-UI.toggle(tAI, "Smart Counter-Switch", "Switches when walled (<=0.5x) or threatened with KO", "smartSwitch")
-UI.toggle(tAI, "Smart In-Battle Auto Heal", "Uses best potion when HP <= 35% & enemy threatens KO", "smartHeal")
-UI.toggle(tAI, "Smart Switch on Faint", "Sends out strongest counter bench Aniemon on faint", "autoSwitchOnFaint")
-UI.toggle(tAI, "Fast Battle / Skip Skill Animations", "Skips SkillAnim & sets instant battle dialog speed", "fastBattle")
-UI.cycle(tAI, "AI Think Speed", {
-	{ t = "Instant (0.05s)", v = 0.05 }, { t = "Fast (0.12s)", v = 0.12 }, { t = "Natural (0.45s)", v = 0.45 },
+kit.toggle(tAI, "Smart Counter-Switch", "Switches when walled (<=0.5x) or facing lethal KO", "smartSwitch")
+kit.toggle(tAI, "Smart In-Battle Auto Heal", "Uses best potion when HP <= 35% & enemy threatens KO", "smartHeal")
+kit.toggle(tAI, "Smart Switch on Faint", "Automatically sends out strongest counter bench Aniemon", "autoSwitchOnFaint")
+kit.toggle(tAI, "Fast Battle / Skip Skill Animations", "Skips SkillAnim & sets instant battle dialog speed", "fastBattle")
+kit.segmented(tAI, "AI Think Speed", "Delay before Genius AI submits each turn", {
+	{ t = "0.05s", v = 0.05 }, { t = "0.12s", v = 0.12 }, { t = "0.40s", v = 0.40 }, { t = "0.90s", v = 0.90 },
 }, "thinkDelay")
 
--- 2. Combat Mods
-UI.section(tMods, "Formula Overrides")
-UI.toggle(tMods, "100% Catch Rate", "Every orb guarantees 4 shakes (Formulas.catch)", "catch100")
-UI.toggle(tMods, "100% Instant Flee", "Never fail escaping wild encounters (Formulas.flee)", "flee100")
-UI.toggle(tMods, "Always Critical Hit", "Forces 1.5x crits on all player attacks", "alwaysCrit")
-UI.toggle(tMods, "100% Accuracy", "Overrides accuracy stage multiplier to never miss", "accuracy100")
-UI.cycle(tMods, "Player Damage Multiplier", {
-	{ t = "Normal (1x)", v = 1 }, { t = "2x", v = 2 }, { t = "5x", v = 5 }, { t = "10x", v = 10 }, { t = "1-Hit KO (100x)", v = 100 },
-}, "dmgMult")
-UI.cycle(tMods, "Enemy Incoming Damage", {
-	{ t = "Normal (100%)", v = 1 }, { t = "Half (50%)", v = 0.5 }, { t = "Tank (10%)", v = 0.1 }, { t = "God Mode (0%)", v = 0 },
+-- 2. Combat Mods (with up to 1,000,000x Damage Multiplier!)
+kit.section(tMods, "Formula Overrides")
+kit.toggle(tMods, "100% Catch Rate", "Any orb catches on 4 shakes guaranteed (Formulas.catch)", "catch100")
+kit.toggle(tMods, "100% Instant Flee", "Never fail escaping wild encounters (Formulas.flee)", "flee100")
+kit.toggle(tMods, "Always Critical Hit", "Forces 1.5x critical hits on all player moves", "alwaysCrit")
+kit.toggle(tMods, "100% Accuracy", "Overrides accuracy stage multiplier to never miss", "accuracy100")
+
+local dmgInputBox: TextBox? = nil
+kit.segmented(tMods, "Player Damage Multiplier Presets", "Instant presets up to 1,000,000x damage", {
+	{ t = "1x", v = 1 }, { t = "10x", v = 10 }, { t = "100x", v = 100 }, { t = "10,000x", v = 10000 }, { t = "1,000,000x", v = 1000000 },
+}, "dmgMult", function(v)
+	if dmgInputBox then dmgInputBox.Text = tostring(v) end
+	toast("Damage Multiplier set to " .. tostring(v) .. "x", THEME.Green)
+end)
+dmgInputBox = kit.input(tMods, "Custom Damage Multiplier (1 – 1,000,000)", "Type any multiplier up to 1000000 and press Enter", "1 to 1000000", "dmgMult", function(txt)
+	local n = math.clamp(math.floor(tonumber(txt) or 1), 1, 1000000)
+	cfg.dmgMult = n
+	if dmgInputBox then dmgInputBox.Text = tostring(n) end
+	toast("Damage Multiplier: " .. tostring(n) .. "x", THEME.Green)
+end)
+
+kit.segmented(tMods, "Incoming Enemy Damage", "Reduce or nullify enemy damage in solo battles", {
+	{ t = "100%", v = 1 }, { t = "50%", v = 0.5 }, { t = "10%", v = 0.1 }, { t = "God (0%)", v = 0 },
 }, "enemyDmgMult")
 
 -- 3. Wild, Shiny & Quest
-UI.section(tWild, "Auto Quest")
-local qLbl = Instance.new("TextLabel")
-qLbl.Size = UDim2.new(1, -6, 0, 46); qLbl.BackgroundColor3 = TH.card
-qLbl.Font = Enum.Font.GothamBold; qLbl.TextSize = 11.5; qLbl.TextColor3 = TH.accent
-qLbl.TextWrapped = true; qLbl.Text = "Quest: Loading..."; qLbl.Parent = tWild
-mkCorner(qLbl, 9); mkStroke(qLbl, TH.stroke, 1); State.ui.questLbl = qLbl
+kit.section(tWild, "Auto Quest")
+local qCard = mk("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = THEME.Card, BorderSizePixel = 0, LayoutOrder = nextOrd() }, tWild)
+corner(qCard, 10); stroke(qCard, THEME.Border, 1)
+State.ui.questLbl = mk("TextLabel", { Size = UDim2.new(1, -24, 1, -8), Position = UDim2.fromOffset(12, 4), BackgroundTransparency = 1, Text = "Quest: Loading...", TextColor3 = THEME.Cyan, Font = Enum.Font.GothamBold, TextSize = 11.5, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, qCard)
 
-UI.toggle(tWild, "Enable Auto Quest", "Auto-TPs to ObjectiveHUD target, talks & fights with Genius AI", "autoQuest")
-UI.toggle(tWild, "Auto Skip Dialog & Cutscenes", "Instant dialog speed + auto-advances story text", "autoSkipDialog", function(on)
+kit.toggle(tWild, "Enable Auto Quest", "Auto-travels to ObjectiveHUD target, talks & fights with Genius AI", "autoQuest")
+kit.segmented(tWild, "Auto Quest Travel Mode", "Choose whether your character walks or teleports to quests", {
+	{ t = "Teleport", v = "Teleport" }, { t = "Walk", v = "Walk" },
+}, "questMode")
+kit.toggle(tWild, "Auto Skip Dialog & Cutscenes", "Instant text speed + auto-advances story dialog", "autoSkipDialog", function(on)
 	if Mod.Dialog then Mod.Dialog.speed = on and 9999 or 45 end
 end)
-UI.button(tWild, "Teleport to Current Quest Target Now", function(b)
-	local _, msg = Quest.teleportToTarget()
-	b.Text = msg; task.delay(1.8, function() b.Text = "Teleport to Current Quest Target Now" end)
+kit.button(tWild, "Teleport to Current Quest Target", "Warps directly to your active ObjectiveHUD NPC or map", "Teleport Now", THEME.Accent, function()
+	local ok, msg = Quest.teleportToTarget()
+	toast(msg, ok and THEME.Green or THEME.Amber)
 end)
 
-UI.section(tWild, "Wild Farm, Shiny & Alpha Hunter")
-UI.toggle(tWild, "Auto Wild Farm (Current Zone)", "Auto-steps on grass tiles, fights with Genius AI & heals", "autoWildFarm")
-UI.toggle(tWild, "Auto-Catch Shiny Aniemons", "Throws best orb + sends Webhook when Shiny spawns", "autoCatchShiny")
-UI.toggle(tWild, "Auto-Catch Alpha Aniemons", "Throws best orb + sends Webhook when Alpha spawns", "autoCatchAlpha")
-UI.toggle(tWild, "Shiny Hunt Auto-Flee", "Instantly flees non-Shiny / non-Alpha / non-target wilds", "shinyHuntFlee")
-UI.input(tWild, "Target Species Sniper", "e.g. gojo, sukuna, luffy", "targetSpecies")
-UI.toggle(tWild, "Infinite Repel", "Disables random wild encounters while exploring", "infiniteRepel")
+kit.section(tWild, "Wild Farm, Shiny & Alpha Hunter")
+kit.toggle(tWild, "Auto Wild Farm (Current Zone)", "Auto-steps on grass, fights with Genius AI & auto-heals", "autoWildFarm")
+kit.toggle(tWild, "Auto-Catch Shiny Aniemons", "Throws best orb + sends Webhook when Shiny spawns", "autoCatchShiny")
+kit.toggle(tWild, "Auto-Catch Alpha Aniemons", "Throws best orb + sends Webhook when Alpha spawns", "autoCatchAlpha")
+kit.toggle(tWild, "Shiny Hunt Auto-Flee", "Instantly flees non-Shiny / non-Alpha / non-target wilds", "shinyHuntFlee")
+kit.input(tWild, "Target Species Sniper", "Auto-catch matching Aniemon name (leave blank to disable)", "e.g. gojo, sukuna, luffy", "targetSpecies")
+kit.toggle(tWild, "Infinite Repel", "Disables random wild encounters while exploring", "infiniteRepel")
 
 -- 4. Raids & Bosses
-UI.section(tRaid, "Multiplayer Raids (AA_Raid)")
+kit.section(tRaid, "Multiplayer Raids (AA_Raid)")
 local raidOpts = {}
 if Mod.Raids and type(Mod.Raids.list) == "table" then
-	for id, r in pairs(Mod.Raids.list) do
-		table.insert(raidOpts, { t = tostring(r.name or id), v = id })
-	end
+	for id, r in pairs(Mod.Raids.list) do table.insert(raidOpts, { t = tostring(r.name or id), v = id }) end
 end
 if #raidOpts == 0 then raidOpts = { { t = "Ulquiorra", v = "ulquiorra" }, { t = "DIO", v = "dio" } } end
-UI.cycle(tRaid, "Raid Target", raidOpts, "raidId")
-UI.cycle(tRaid, "Raid Difficulty", { { t = "Easy", v = "easy" }, { t = "Hard", v = "hard" } }, "raidDiff")
-UI.toggle(tRaid, "Auto Raid Farm", "Auto-creates/starts selected raid & fights with Genius AI", "autoRaid")
-UI.button(tRaid, "Check Live Raid Pity", function(b)
+kit.segmented(tRaid, "Raid Target", "Select which Raid boss to create/farm", raidOpts, "raidId")
+kit.segmented(tRaid, "Raid Difficulty", "Easy (1-4 players, AI fill) or Hard (4 players)", { { t = "Easy", v = "easy" }, { t = "Hard", v = "hard" } }, "raidDiff")
+kit.toggle(tRaid, "Auto Raid Farm", "Auto-creates/starts selected raid & fights with Genius AI", "autoRaid")
+kit.button(tRaid, "Check Live Raid Pity", "Fetches your current raid drop pity from AA_Raid", "Check Pity", THEME.Cyan, function()
 	if Mod.RaidScreen and Mod.RaidScreen.call then
 		local res = Mod.RaidScreen.call("pity", cfg.raidId)
-		b.Text = (type(res) == "table" and res.ok) and ("Pity: " .. HttpService:JSONEncode(res.pity or {})) or "Pity unavailable"
-		task.delay(3, function() b.Text = "Check Live Raid Pity" end)
+		toast((type(res) == "table" and res.ok) and ("Pity: " .. HttpService:JSONEncode(res.pity or {})) or "Pity unavailable", THEME.Cyan)
 	end
 end)
-
-UI.section(tRaid, "Bosses")
-local bossOpts = {}
-if Mod.Bosses and type(Mod.Bosses.list) == "table" then
-	for id, bo in pairs(Mod.Bosses.list) do
-		table.insert(bossOpts, { t = tostring(bo.name or id), v = id })
-	end
-end
-if #bossOpts == 0 then bossOpts = { { t = "Almirante Kizaru", v = "kizaru" } } end
-UI.cycle(tRaid, "Boss Target", bossOpts, "bossId")
 
 -- 5. Party & Bag
-UI.section(tParty, "Healing, XP Items & Store")
-UI.button(tParty, "Instant Full Heal Party (HP + PP + Status)", function(b)
+kit.section(tParty, "Healing, XP Items & Store")
+kit.button(tParty, "Instant Full Heal Party", "Restores full HP, PP, and clears status on all party slots", "Heal All", THEME.Green, function()
 	local n = fullHealParty()
-	b.Text = "Healed " .. n .. " Aniemon(s)!"
-	task.delay(1.5, function() b.Text = "Instant Full Heal Party (HP + PP + Status)" end)
+	toast("Healed " .. n .. " Aniemon(s)!", THEME.Green)
 end)
-UI.toggle(tParty, "Auto Full Heal After Every Battle", "Restores full HP/PP/status right after each battle", "autoHealAfterBattle")
-UI.cycle(tParty, "XP Target Party Slot", {
-	{ t = "Slot #1", v = 1 }, { t = "Slot #2", v = 2 }, { t = "Slot #3", v = 3 },
-	{ t = "Slot #4", v = 4 }, { t = "Slot #5", v = 5 }, { t = "Slot #6", v = 6 },
+kit.toggle(tParty, "Auto Full Heal After Battle", "Automatically restores full HP/PP right after each battle", "autoHealAfterBattle")
+kit.segmented(tParty, "XP Item Target Slot", "Party slot to feed XP items from your bag", {
+	{ t = "#1", v = 1 }, { t = "#2", v = 2 }, { t = "#3", v = 3 }, { t = "#4", v = 4 }, { t = "#5", v = 5 }, { t = "#6", v = 6 },
 }, "xpSlot")
-UI.button(tParty, "Use XP Items on Selected Slot Now", function(b)
-	local used = useXpItemsOnSlot(cfg.xpSlot)
-	b.Text = used > 0 and ("Used " .. used .. " XP item(s)!") or "No XP items in bag"
-	task.delay(1.8, function() b.Text = "Use XP Items on Selected Slot Now" end)
+kit.button(tParty, "Use XP Items on Selected Slot", "Uses XP items in bag via AventuraAnimeSave.UsarItemXP", "Use XP", THEME.Accent, function()
+	local u = useXpItemsOnSlot(cfg.xpSlot)
+	toast(u > 0 and ("Used " .. u .. " XP item(s)!") or "No XP items in bag", THEME.Cyan)
 end)
-UI.button(tParty, "Claim Daily Reward (Store)", function(b)
+kit.button(tParty, "Claim Daily Store Reward", "Claims daily bonus via AventuraAnimeStore", "Claim Daily", THEME.Green, function()
 	if Mod.StoreClient and Mod.StoreClient.call then
 		local r = Mod.StoreClient.call("daily")
-		b.Text = (type(r) == "table" and r.ok) and "Daily Claimed!" or "Already Claimed / N/A"
-		task.delay(2, function() b.Text = "Claim Daily Reward (Store)" end)
+		toast((type(r) == "table" and r.ok) and "Daily Claimed!" or "Already claimed / unavailable", THEME.Cyan)
 	end
 end)
-UI.input(tParty, "Redeem Code", "Enter promo code", "redeemCode")
-UI.button(tParty, "Redeem Code Now", function(b)
+kit.input(tParty, "Redeem Promo Code", "Type code then click Redeem below", "Enter code...", "redeemCode")
+kit.button(tParty, "Redeem Code", "Submits the promo code above to AventuraAnimeStore", "Redeem", THEME.Accent, function()
 	if Mod.StoreClient and Mod.StoreClient.call and cfg.redeemCode ~= "" then
 		local r = Mod.StoreClient.call("redeemCode", cfg.redeemCode)
-		b.Text = (type(r) == "table" and r.ok) and "Redeemed!" or tostring((type(r) == "table" and r.err) or "Failed")
-		task.delay(2, function() b.Text = "Redeem Code Now" end)
+		toast((type(r) == "table" and r.ok) and "Code Redeemed!" or tostring((type(r) == "table" and r.err) or "Failed"), THEME.Cyan)
 	end
 end)
-UI.button(tParty, "Force Cloud Save", function(b)
-	if Mod.Save and Mod.Save.request and Mod.Save.G then
-		Mod.Save.request(Mod.Save.G, true)
-		b.Text = "Saved!"
-		task.delay(1.5, function() b.Text = "Force Cloud Save" end)
-	end
+kit.button(tParty, "Force Cloud Save", "Syncs current Save.G snapshot to server", "Save Now", THEME.CardHover, function()
+	if Mod.Save and Mod.Save.request and Mod.Save.G then Mod.Save.request(Mod.Save.G, true); toast("Cloud Save Sent!", THEME.Green) end
 end)
 
-UI.section(tParty, "Live Party IV / EV Inspector")
-local insp = Instance.new("TextLabel")
-insp.Size = UDim2.new(1, -6, 0, 112); insp.BackgroundColor3 = TH.card
-insp.Font = Enum.Font.Code; insp.TextSize = 11; insp.TextColor3 = TH.text
-insp.TextXAlignment = Enum.TextXAlignment.Left; insp.TextYAlignment = Enum.TextYAlignment.Top
-insp.TextWrapped = true; insp.Text = "Loading Party..."; insp.Parent = tParty
-mkCorner(insp, 9); mkStroke(insp, TH.stroke, 1); State.ui.inspLbl = insp
+kit.section(tParty, "Live Party IV / EV Inspector")
+local inspCard = mk("Frame", { Size = UDim2.new(1, 0, 0, 114), BackgroundColor3 = THEME.Card, BorderSizePixel = 0, LayoutOrder = nextOrd() }, tParty)
+corner(inspCard, 10); stroke(inspCard, THEME.Border, 1)
+State.ui.inspLbl = mk("TextLabel", { Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), BackgroundTransparency = 1, Text = "Loading Party...", TextColor3 = THEME.Text, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, inspCard)
 
 -- 6. World & Misc
-UI.section(tWorld, "Map / Zone Teleport")
-local mapOpts = {}
+kit.section(tWorld, "Map / Zone Teleport")
+local mapList = {}
 if type(Mod.MapData) == "table" then
 	for k, v in pairs(Mod.MapData) do
-		if type(v) == "table" and v.w and v.h then
-			table.insert(mapOpts, { t = k, v = k })
-		end
+		if type(v) == "table" and v.w and v.h then table.insert(mapList, k) end
 	end
-	table.sort(mapOpts, function(a, b) return a.t < b.t end)
+	table.sort(mapList)
 end
-if #mapOpts == 0 then mapOpts = { { t = "vila", v = "vila" }, { t = "rota1", v = "rota1" }, { t = "lab", v = "lab" } } end
-cfg.tpMap = mapOpts[1].v
-UI.cycle(tWorld, "Destination Map", mapOpts, "tpMap")
-UI.button(tWorld, "Teleport to Selected Map", function(b)
+if #mapList == 0 then mapList = { "vila", "rota1", "lab", "konoha" } end
+cfg.tpMap = mapList[1]
+local mapIdx = 1
+local tpBtnRef: TextButton? = nil
+tpBtnRef = kit.button(tWorld, "Cycle Map (" .. #mapList .. " maps loaded)", "Click to pick destination map, then click Warp below", cfg.tpMap, THEME.CardHover, function(b)
+	mapIdx = (mapIdx % #mapList) + 1
+	cfg.tpMap = mapList[mapIdx]
+	b.Text = cfg.tpMap
+end)
+kit.button(tWorld, "Teleport to Selected Map", "Warps to spawn/center of the map selected above", "Warp Now", THEME.Accent, function()
 	if Mod.Overworld and Mod.Overworld.load then
 		local md = getMapEntry(cfg.tpMap)
 		local sx = (md and md.spawn and md.spawn.x) or (md and math.floor((md.w or 10) / 2)) or 5
 		local sy = (md and md.spawn and md.spawn.y) or (md and math.floor((md.h or 10) / 2)) or 5
 		pcall(Mod.Overworld.load, cfg.tpMap, sx, sy, "down")
-		b.Text = "Warped → " .. cfg.tpMap
-		task.delay(1.5, function() b.Text = "Teleport to Selected Map" end)
+		toast("Warped → " .. cfg.tpMap, THEME.Green)
 	end
 end)
 
-UI.section(tWorld, "Movement & Utility")
-UI.cycle(tWorld, "WalkSpeed", {
-	{ t = "Normal (16)", v = 16 }, { t = "Fast (26)", v = 26 }, { t = "Sprint (40)", v = 40 }, { t = "Turbo (56)", v = 56 },
+kit.section(tWorld, "Movement & Utility")
+kit.segmented(tWorld, "WalkSpeed", "Boost character running speed", {
+	{ t = "16", v = 16 }, { t = "26", v = 26 }, { t = "40", v = 40 }, { t = "56", v = 56 },
 }, "walkSpeed")
-UI.button(tWorld, "Toggle Mount (MountRemote)", function(b)
-	if Rem.Mount then pcall(function() Rem.Mount:FireServer("toggle") end) end
-	b.Text = "Toggled Mount!"
-	task.delay(1.2, function() b.Text = "Toggle Mount (MountRemote)" end)
+kit.button(tWorld, "Toggle Mount", "Fires MountRemote toggle", "Toggle", THEME.Cyan, function()
+	if Rem.Mount then pcall(function() Rem.Mount:FireServer("toggle") end); toast("Mount toggled!", THEME.Cyan) end
 end)
-UI.toggle(tWorld, "Anti-AFK", "Prevents 20-minute idle kick", "antiAfk")
+kit.toggle(tWorld, "Anti-AFK", "Prevents 20-minute idle disconnect", "antiAfk")
 
-UI.section(tWorld, "Discord Webhook Alerts")
-UI.input(tWorld, "Webhook URL", "https://discord.com/api/webhooks/...", "webhookUrl")
-UI.toggle(tWorld, "Alert on Shiny / Alpha", "Sends Discord embed when Shiny or Alpha spawns", "whShiny")
-UI.button(tWorld, "Send Test Webhook", function(b)
-	sendWebhook("X-HUB Aniemon Connected", "Webhook alerts are active for **" .. LocalPlayer.Name .. "**!", 3073437)
-	b.Text = "Sent!"
-	task.delay(1.5, function() b.Text = "Send Test Webhook" end)
+kit.section(tWorld, "Discord Webhook Alerts")
+kit.input(tWorld, "Webhook URL", "Receives Shiny / Alpha encounter alerts", "https://discord.com/api/webhooks/...", "webhookUrl")
+kit.toggle(tWorld, "Alert on Shiny / Alpha", "Sends Discord embed when a Shiny or Alpha spawns", "whShiny")
+kit.button(tWorld, "Send Test Webhook", "Sends a test embed to your webhook URL", "Test", THEME.Green, function()
+	sendWebhook("X-HUB Aniemon Connected", "Webhook alerts active for **" .. LocalPlayer.Name .. "**!", 6514161)
+	toast("Test Webhook Sent!", THEME.Green)
 end)
 
 -- Activate first tab
-UI.pages["Genius AI"].Visible = true
-UI.btns["Genius AI"].BackgroundColor3 = TH.accent
-UI.btns["Genius AI"].TextColor3 = Color3.fromRGB(8, 14, 24)
+kit.pages["Genius AI"].Visible = true
+kit.navBtns["Genius AI"].btn.BackgroundColor3 = THEME.CardHover
+kit.navBtns["Genius AI"].lbl.TextColor3 = THEME.Text
+kit.navBtns["Genius AI"].bar.Visible = true
 
 installHooks()
 
--- Background Automation & QoL Loop
-local idleConn = LocalPlayer.Idled:Connect(function()
+-- Background Automation Loop
+trackConn(LocalPlayer.Idled:Connect(function()
 	if cfg.antiAfk and State.alive then
 		pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
 	end
-end)
+end))
 
 task.spawn(function()
 	while State.alive and (_G :: any).__xhub_aniemon_run_id == MY_RUN_ID do
@@ -1384,16 +1431,25 @@ task.spawn(function()
 				State.lastBattle = inB
 
 				if cfg.infiniteRepel then G.repel = { steps = 999, item = "repel_max" } end
-				if cfg.fastBattle and Mod.Dialog then Mod.Dialog.speed = 9999 end
-
-				if (cfg.autoSkipDialog or cfg.autoQuest) and not inB then
-					if Mod.Dialog then Mod.Dialog.speed = 9999 end
-					if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+				if (cfg.fastBattle or cfg.geniusAI or cfg.autoSkipDialog or cfg.autoQuest) and Mod.Dialog then
+					Mod.Dialog.speed = 9999
 				end
 
-				if cfg.autoQuest and not inB and (os.clock() - State.lastQuestTp) >= 3.2 then
-					local okTp, msg = Quest.teleportToTarget()
-					if okTp then setHUD("AUTO QUEST ▶ " .. msg, "Interacting with quest target...") end
+				-- Auto-advance battle & story dialogs so Genius AI / Auto Quest never stalls on text boxes
+				if (cfg.geniusAI and inB) or ((cfg.autoSkipDialog or cfg.autoQuest) and not inB) then
+					if Mod.Input and Mod.Input.pressed then
+						pcall(function() Mod.Input.pressed:Fire("A") end)
+					end
+				end
+
+				if cfg.autoQuest and not inB then
+					if cfg.questMode == "Walk" then
+						local okW, msg = Quest.walkToTarget()
+						if okW then setHUD("AUTO QUEST (WALK) ▶ " .. msg, "Moving to quest objective...") end
+					elseif (os.clock() - State.lastQuestTp) >= 3.0 then
+						local okTp, msg = Quest.teleportToTarget()
+						if okTp then setHUD("AUTO QUEST (TP) ▶ " .. msg, "Talking / advancing quest...") end
+					end
 				elseif cfg.autoWildFarm and not inB and (os.clock() - State.lastWildStep) >= 1.2 then
 					State.lastWildStep = os.clock()
 					Quest.stepWildGrass()
@@ -1427,15 +1483,16 @@ task.spawn(function()
 			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 			if hum and cfg.walkSpeed ~= 16 then hum.WalkSpeed = cfg.walkSpeed end
 		end)
-		task.wait(0.6)
+		task.wait(0.35)
 	end
 end)
 
 ;(_G :: any).__xhub_aniemon_cleanup = function()
 	State.alive = false
 	pcall(restoreHooks)
-	pcall(function() idleConn:Disconnect() end)
-	if SG then pcall(function() SG:Destroy() end) end
+	for _, c in ipairs(State.conns) do pcall(function() c:Disconnect() end) end
+	for _, g in ipairs({ hubGui, toggleGui, toastGui }) do if g then pcall(function() g:Destroy() end) end end
 end
 
-print("[X-HUB Aniemon] v1.0.0 Full Suite loaded!")
+toast("X-HUB Aniemon v1.1.0 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.1.0 loaded — Exact APL UI + Fixed Genius AI + Auto Quest + 1,000,000x DMG!")
