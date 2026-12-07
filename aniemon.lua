@@ -830,8 +830,21 @@ function Quest.teleportToTarget()
 	if ok then
 		State.lastQuestTp = os.clock()
 		task.delay(0.35, function()
-			if Mod.Input and Mod.Input.pressed then
-				pcall(function() Mod.Input.pressed:Fire("A") end)
+			if tgt.isNpc then
+				if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+			else
+				-- Trigger onStep callbacks for tile/causeway/stealth quest triggers (e.g. Pacifista y >= 9)
+				local ch = LocalPlayer.Character
+				local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+				if hrp and hum then
+					pcall(function() hum:MoveTo(hrp.Position + Vector3.new(0, 0, 5)) end)
+				end
+				if Mod.Input and Mod.Input.pressed then
+					pcall(function() Mod.Input.pressed:Fire("down") end)
+					task.wait(0.15)
+					pcall(function() Mod.Input.pressed:Fire("A") end)
+				end
 			end
 		end)
 		return true, string.format("TP → %s (%d,%d)", tgt.map, px, py)
