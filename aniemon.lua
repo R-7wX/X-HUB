@@ -22,6 +22,12 @@ do
 end
 local MY_RUN_ID = (_G :: any).__xhub_aniemon_run_id
 
+local uiRoot = (gethui and gethui()) or game:GetService("CoreGui")
+for _, c in ipairs(uiRoot:GetChildren()) do
+	if c.Name == "XHubAniemonUI" or c.Name == "XHubAniemonToggle" or c.Name == "XHubKeyGate" then
+		c:Destroy()
+	end
+end
 for _, c in ipairs(PlayerGui:GetChildren()) do
 	if c.Name == "XHubAniemonUI" or c.Name == "XHubAniemonToggle" or c.Name == "XHubKeyGate" then
 		c:Destroy()
@@ -96,8 +102,8 @@ do
 		kg.Name = "XHubKeyGate"
 		kg.ResetOnSpawn = false
 		kg.IgnoreGuiInset = true
-		kg.DisplayOrder = 100
-		kg.Parent = PlayerGui
+		kg.DisplayOrder = 1000
+		kg.Parent = uiRoot
 
 		local dim = Instance.new("Frame")
 		dim.Size = UDim2.fromScale(1, 1)
@@ -934,8 +940,9 @@ local TH = {
 local SG = Instance.new("ScreenGui")
 SG.Name = "XHubAniemonUI"
 SG.ResetOnSpawn = false
+SG.DisplayOrder = 999
 SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-SG.Parent = PlayerGui
+SG.Parent = uiRoot
 
 local function mkCorner(p, r) Instance.new("UICorner", p).CornerRadius = UDim.new(0, r or 10) end
 local function mkStroke(p, col, th) local s = Instance.new("UIStroke", p); s.Color = col or TH.stroke; s.Thickness = th or 1; return s end
