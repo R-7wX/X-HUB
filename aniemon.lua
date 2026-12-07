@@ -252,6 +252,7 @@ local cfg = {
 	bossId = "kizaru",
 
 	autoHealAfterBattle = true,
+	autoCloudSave = true,
 	xpSlot = 1,
 
 	walkSpeed = 16,
@@ -263,12 +264,41 @@ local cfg = {
 	toggleKey = "RightShift",
 }
 
+-- Auto-Save & Auto-Load Hub Config (RollBrawlHub/aniemon_cfg.json)
+local CFG_FILE = "RollBrawlHub/aniemon_cfg.json"
+local function saveHubConfig()
+	local env: any = getfenv()
+	if typeof(env.writefile) ~= "function" then return end
+	pcall(function()
+		if typeof(env.makefolder) == "function" then pcall(env.makefolder, "RollBrawlHub") end
+		env.writefile(CFG_FILE, HttpService:JSONEncode(cfg))
+	end)
+end
+local function loadHubConfig()
+	local env: any = getfenv()
+	if typeof(env.isfile) ~= "function" or typeof(env.readfile) ~= "function" then return end
+	pcall(function()
+		if env.isfile(CFG_FILE) then
+			local decoded = HttpService:JSONDecode(env.readfile(CFG_FILE))
+			if type(decoded) == "table" then
+				for k, v in pairs(decoded) do
+					if cfg[k] ~= nil and type(v) == type(cfg[k]) then
+						cfg[k] = v
+					end
+				end
+			end
+		end
+	end)
+end
+loadHubConfig()
+
 local State = {
 	alive = true,
 	lastBattle = false,
 	lastQuestTp = 0,
 	lastRaidTick = 0,
 	lastWildStep = 0,
+	lastCloudSave = os.clock(),
 	shinyAlertedUid = "",
 	orig = {},
 	conns = {},
@@ -1188,6 +1218,7 @@ function kit.toggle(page: ScrollingFrame, title: string, desc: string, key: stri
 	trackConn(card.MouseLeave:Connect(function() tw(card, 0.12, { BackgroundColor3 = THEME.Card }) end))
 	trackConn(card.MouseButton1Click:Connect(function()
 		cfg[key] = not cfg[key]
+		saveHubConfig()
 		local on = cfg[key] == true
 		tw(track, 0.14, { BackgroundColor3 = on and THEME.Accent or THEME.ToggleOff })
 		tw(knob, 0.14, { Position = on and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3) })
@@ -1219,6 +1250,7 @@ function kit.segmented(page: ScrollingFrame, title: string, desc: string, opts: 
 		table.insert(btns, { opt = opt, btn = b })
 		trackConn(b.MouseButton1Click:Connect(function()
 			cfg[key] = opt.v
+			saveHubConfig()
 			for _, it in ipairs(btns) do
 				local on = (it.opt.v == cfg[key])
 				tw(it.btn, 0.12, { BackgroundColor3 = on and THEME.Accent or THEME.Input })
@@ -1242,6 +1274,7 @@ function kit.input(page: ScrollingFrame, title: string, desc: string, placeholde
 	corner(tb, 6); stroke(tb, THEME.Border, 1)
 	trackConn(tb.FocusLost:Connect(function()
 		if onCommit then pcall(onCommit, tb.Text) else cfg[key] = tb.Text end
+		saveHubConfig()
 	end))
 	return tb
 end
@@ -1380,6 +1413,7 @@ kit.button(tParty, "Redeem Code", "Submits the promo code above to AventuraAnime
 		toast((type(r) == "table" and r.ok) and "Code Redeemed!" or tostring((type(r) == "table" and r.err) or "Failed"), THEME.Cyan)
 	end
 end)
+kit.toggle(tParty, "Auto Cloud Save (Game)", "Auto-saves your Aniemon progress after battles & every 45s", "autoCloudSave")
 kit.button(tParty, "Force Cloud Save", "Syncs current Save.G snapshot to server", "Save Now", THEME.CardHover, function()
 	if Mod.Save and Mod.Save.request and Mod.Save.G then Mod.Save.request(Mod.Save.G, true); toast("Cloud Save Sent!", THEME.Green) end
 end)
@@ -1455,8 +1489,21 @@ task.spawn(function()
 			local G = Mod.Save and Mod.Save.G
 			if G then
 				local inB = (G.inBattle == true)
-				if State.lastBattle and not inB and cfg.autoHealAfterBattle then fullHealParty() end
+				if State.lastBattle and not inB then
+					if cfg.autoHealAfterBattle then fullHealParty() end
+					if cfg.autoCloudSave and Mod.Save and Mod.Save.request then
+						pcall(Mod.Save.request, G, true)
+						State.lastCloudSave = os.clock()
+					end
+				end
 				State.lastBattle = inB
+
+				if cfg.autoCloudSave and not inB and (os.clock() - State.lastCloudSave) >= 45 then
+					if Mod.Save and Mod.Save.request then
+						pcall(Mod.Save.request, G, false)
+						State.lastCloudSave = os.clock()
+					end
+				end
 
 				if cfg.infiniteRepel then G.repel = { steps = 999, item = "repel_max" } end
 				if (cfg.fastBattle or cfg.geniusAI or cfg.autoSkipDialog or cfg.autoQuest) and Mod.Dialog then
