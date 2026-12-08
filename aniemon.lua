@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.6 (Authentic APL X-HUB UI + Draggable Logo + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
+-- X-HUB — Aniemon v1.2.7 (Authentic APL X-HUB UI + Coin Orb Store Anywhere + Draggable Logo + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -210,6 +210,7 @@ local Mod = {
 	SkillAnim = reqMod(ClientFolder and ClientFolder:FindFirstChild("SkillAnim")),
 	Save = reqMod(ClientFolder and ClientFolder:FindFirstChild("Save")),
 	BoxPC = reqMod(ClientFolder and ClientFolder:FindFirstChild("BoxPC")),
+	Loja = reqMod(ClientFolder and ClientFolder:FindFirstChild("Loja")),
 	StoreClient = reqMod(ClientFolder and ClientFolder:FindFirstChild("StoreClient")),
 	ObjectiveHUD = reqMod(ClientFolder and ClientFolder:FindFirstChild("ObjectiveHUD")),
 	Overworld = reqMod(ClientFolder and ClientFolder:FindFirstChild("Overworld")),
@@ -277,6 +278,7 @@ local cfg = {
 	autoHealAfterBattle = true,
 	autoCloudSave = true,
 	xpSlot = 1,
+	shopId = "kiy_orbes",
 
 	walkSpeed = 16,
 	antiAfk = true,
@@ -2372,7 +2374,7 @@ mk("TextLabel", { Size = UDim2.fromOffset(168, 22), Position = UDim2.fromOffset(
 
 local verBadge = mk("Frame", { Size = UDim2.fromOffset(54, 20), Position = UDim2.fromOffset(196, 14), BackgroundColor3 = THEME.AccentBg, BorderSizePixel = 0 }, header)
 corner(verBadge, 6); stroke(verBadge, THEME.AccentBorder, 1)
-mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v1.2.6", TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center }, verBadge)
+mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v1.2.7", TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center }, verBadge)
 
 local activePill = mk("Frame", { Size = UDim2.fromOffset(76, 22), Position = UDim2.new(1, -124, 0.5, -11), BackgroundColor3 = THEME.AccentBg, BorderSizePixel = 0 }, header)
 corner(activePill, 11); stroke(activePill, THEME.AccentBorder, 1)
@@ -2847,7 +2849,7 @@ kit.button(tRaid, "Check Live Raid Pity", "Fetches your current raid drop pity f
 end)
 
 -- 5. Party & Bag
-kit.section(tParty, "PC Storage Box, Healing & XP Items")
+kit.section(tParty, "PC Storage Box, Coin Store & Healing")
 kit.button(tParty, "Open PC Box (Anywhere)", "Opens the Aniemon PC Storage Box from any map and auto-saves changes", "Open Box", THEME.Cyan, function()
 	local G = Mod.Save and Mod.Save.G
 	if not G or not Mod.BoxPC or type(Mod.BoxPC.open) ~= "function" then
@@ -2897,6 +2899,65 @@ kit.button(tParty, "Open PC Box (Anywhere)", "Opens the Aniemon PC Storage Box f
 		else
 			warn("[X-HUB BoxPC] " .. tostring(errBox))
 			toast("PC Box error: " .. tostring(errBox), THEME.Red)
+		end
+	end)
+end)
+local SHOP_TITLES = {
+	kiy_orbes = "ORB SHOP",
+	shop_glicinias = "WISTERIA MART",
+	center_tsukimi = "TSUKIMI MART",
+	shop_sabaody = "SABAODY MART",
+	kiy_pedras = "EVO STONES",
+	loja_urahara = "URAHARA SHOP",
+}
+kit.segmented(tParty, "Coin Store Stock", "Choose which in-game Coin shop to open (Orbs, Marts, Stones, Candies)", {
+	{ t = "Orbs", v = "kiy_orbes" },
+	{ t = "Wisteria", v = "shop_glicinias" },
+	{ t = "Moon", v = "center_tsukimi" },
+	{ t = "Marine", v = "shop_sabaody" },
+	{ t = "Stones", v = "kiy_pedras" },
+	{ t = "Candies", v = "loja_urahara" },
+}, "shopId")
+kit.button(tParty, "Open Coin Store (Anywhere)", "Buy Orbs, Potions & items using in-game Coins from any map", "Open Store", THEME.Accent, function()
+	local G = Mod.Save and Mod.Save.G
+	if not G or not Mod.Loja or type(Mod.Loja.open) ~= "function" then
+		toast("Store (Loja) module not available", THEME.Red)
+		return
+	end
+	local pg = LocalPlayer:FindFirstChild("PlayerGui")
+	local aa = pg and pg:FindFirstChild("AventuraAnime")
+	local canvas = aa and aa:FindFirstChild("Canvas")
+	local battleLayer = canvas and canvas:FindFirstChild("Battle")
+	if battleLayer and (battleLayer:FindFirstChild("Batalha") or battleLayer:FindFirstChild("RaidHUD")) then
+		toast("Finish battle/raid before opening Store!", THEME.Amber)
+		return
+	end
+	local menuLayer = canvas and canvas:FindFirstChild("Menu")
+	if State.shopOpen or (menuLayer and menuLayer:FindFirstChild("Loja")) then
+		toast("Store is already open!", THEME.Amber)
+		return
+	end
+	local sId = tostring(cfg.shopId or "kiy_orbes")
+	local sTitle = SHOP_TITLES[sId] or "SHOP"
+	State.shopOpen = true
+	setHubVisible(false)
+	toast("Opening " .. sTitle .. "...", THEME.Green)
+	task.spawn(function()
+		local st = Mod.Overworld and Mod.Overworld.state
+		if st then st.lock = (st.lock or 0) + 1 end
+		local okS, errS = pcall(Mod.Loja.open, G, sId, { title = sTitle })
+		if st then st.lock = math.max(0, (st.lock or 1) - 1) end
+		State.shopOpen = false
+		if okS then
+			pcall(function()
+				if Mod.Save and type(Mod.Save.request) == "function" then
+					Mod.Save.request(G)
+				end
+			end)
+			toast("Store closed & saved!", THEME.Green)
+		else
+			warn("[X-HUB Loja] " .. tostring(errS))
+			toast("Store error: " .. tostring(errS), THEME.Red)
 		end
 	end)
 end)
@@ -3463,5 +3524,5 @@ if cfg.autoUnlockRaids then
 	task.defer(function() unlockAllRaids(true) end)
 end
 
-toast("X-HUB Aniemon v1.2.6 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.6 loaded — Authentic APL UI + Draggable Logo + Sync-Safe Raid AI + Drop Toast + Auto Unlock Raids + PC Box!")
+toast("X-HUB Aniemon v1.2.7 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.7 loaded — Authentic APL UI + Coin Orb Store + Draggable Logo + Sync-Safe Raid AI + Auto Unlock Raids + PC Box!")
