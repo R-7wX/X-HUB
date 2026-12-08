@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.4 (Exact APL X-HUB UI + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
+-- X-HUB — Aniemon v1.2.5 (Authentic APL X-HUB UI + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -104,49 +104,51 @@ do
 
 		local card = Instance.new("Frame")
 		card.Size = UDim2.fromOffset(396, 252); card.AnchorPoint = Vector2.new(0.5, 0.5); card.Position = UDim2.fromScale(0.5, 0.5)
-		card.BackgroundColor3 = Color3.fromRGB(16, 19, 29); card.BorderSizePixel = 0; card.Parent = kg
-		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
-		local st = Instance.new("UIStroke", card); st.Color = Color3.fromRGB(99, 102, 241); st.Thickness = 1.3
+		card.BackgroundColor3 = Color3.fromRGB(14, 14, 19); card.BorderSizePixel = 0; card.Parent = kg
+		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 14)
+		local st = Instance.new("UIStroke", card); st.Color = Color3.fromRGB(46, 229, 157); st.Thickness = 1.3
 
 		local hdr = Instance.new("TextLabel")
 		hdr.Size = UDim2.new(1, -28, 0, 28); hdr.Position = UDim2.fromOffset(14, 14); hdr.BackgroundTransparency = 1
-		hdr.Font = Enum.Font.GothamBold; hdr.TextSize = 18; hdr.TextColor3 = Color3.fromRGB(241, 245, 253)
+		hdr.Font = Enum.Font.GothamBold; hdr.TextSize = 18; hdr.TextColor3 = Color3.fromRGB(244, 244, 246)
 		hdr.TextXAlignment = Enum.TextXAlignment.Left; hdr.Text = "X-HUB  ·  License Key Gate"; hdr.Parent = card
 
 		local sub = Instance.new("TextLabel")
 		sub.Size = UDim2.new(1, -28, 0, 20); sub.Position = UDim2.fromOffset(14, 42); sub.BackgroundTransparency = 1
-		sub.Font = Enum.Font.Gotham; sub.TextSize = 12; sub.TextColor3 = Color3.fromRGB(148, 160, 186)
+		sub.Font = Enum.Font.Gotham; sub.TextSize = 12; sub.TextColor3 = Color3.fromRGB(154, 154, 166)
 		sub.TextXAlignment = Enum.TextXAlignment.Left; sub.Text = "Aniemon · 1 Key works across all X-HUB games"; sub.Parent = card
 
 		local box = Instance.new("TextBox")
-		box.Size = UDim2.new(1, -28, 0, 38); box.Position = UDim2.fromOffset(14, 76); box.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
-		box.Font = Enum.Font.Code; box.TextSize = 14; box.TextColor3 = Color3.fromRGB(241, 245, 253)
-		box.PlaceholderText = "XHUB-XXXX-XXXX-XXXX"; box.PlaceholderColor3 = Color3.fromRGB(100, 116, 139)
+		box.Size = UDim2.new(1, -28, 0, 38); box.Position = UDim2.fromOffset(14, 76); box.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+		box.Font = Enum.Font.Code; box.TextSize = 14; box.TextColor3 = Color3.fromRGB(244, 244, 246)
+		box.PlaceholderText = "XHUB-XXXX-XXXX-XXXX"; box.PlaceholderColor3 = Color3.fromRGB(99, 99, 112)
 		box.Text = savedKey; box.ClearTextOnFocus = false; box.Parent = card
 		Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+		local boxSt = Instance.new("UIStroke", box); boxSt.Color = Color3.fromRGB(46, 46, 62); boxSt.Thickness = 1
 
 		local msgLbl = Instance.new("TextLabel")
 		msgLbl.Size = UDim2.new(1, -28, 0, 28); msgLbl.Position = UDim2.fromOffset(14, 122); msgLbl.BackgroundTransparency = 1
 		msgLbl.Font = Enum.Font.Gotham; msgLbl.TextSize = 11.5; msgLbl.TextWrapped = true; msgLbl.TextXAlignment = Enum.TextXAlignment.Left
-		msgLbl.TextColor3 = initialErr ~= "" and Color3.fromRGB(239, 68, 68) or Color3.fromRGB(148, 160, 186)
+		msgLbl.TextColor3 = initialErr ~= "" and Color3.fromRGB(239, 68, 68) or Color3.fromRGB(154, 154, 166)
 		msgLbl.Text = initialErr ~= "" and initialErr or "Get a free key at getkey.xhub.aytk.space"; msgLbl.Parent = card
 
 		local verifyBtn = Instance.new("TextButton")
 		verifyBtn.Size = UDim2.new(0.5, -18, 0, 38); verifyBtn.Position = UDim2.fromOffset(14, 162)
-		verifyBtn.BackgroundColor3 = Color3.fromRGB(99, 102, 241); verifyBtn.Font = Enum.Font.GothamBold; verifyBtn.TextSize = 13
-		verifyBtn.TextColor3 = Color3.new(1, 1, 1); verifyBtn.Text = "Verify Key"; verifyBtn.Parent = card
+		verifyBtn.BackgroundColor3 = Color3.fromRGB(46, 229, 157); verifyBtn.Font = Enum.Font.GothamBold; verifyBtn.TextSize = 13
+		verifyBtn.TextColor3 = Color3.fromRGB(6, 24, 16); verifyBtn.Text = "Verify Key"; verifyBtn.Parent = card
 		Instance.new("UICorner", verifyBtn).CornerRadius = UDim.new(0, 8)
 
 		local getKeyBtn = Instance.new("TextButton")
 		getKeyBtn.Size = UDim2.new(0.5, -18, 0, 38); getKeyBtn.Position = UDim2.new(0.5, 4, 0, 162)
-		getKeyBtn.BackgroundColor3 = Color3.fromRGB(34, 197, 94); getKeyBtn.Font = Enum.Font.GothamBold; getKeyBtn.TextSize = 13
-		getKeyBtn.TextColor3 = Color3.fromRGB(6, 20, 12); getKeyBtn.Text = "Get Key (Copy URL)"; getKeyBtn.Parent = card
+		getKeyBtn.BackgroundColor3 = Color3.fromRGB(29, 29, 37); getKeyBtn.Font = Enum.Font.GothamBold; getKeyBtn.TextSize = 13
+		getKeyBtn.TextColor3 = Color3.fromRGB(56, 189, 248); getKeyBtn.Text = "Get Key (Copy URL)"; getKeyBtn.Parent = card
 		Instance.new("UICorner", getKeyBtn).CornerRadius = UDim.new(0, 8)
+		local gkSt = Instance.new("UIStroke", getKeyBtn); gkSt.Color = Color3.fromRGB(54, 54, 70); gkSt.Thickness = 1
 
 		local closeKg = Instance.new("TextButton")
 		closeKg.Size = UDim2.new(1, -28, 0, 28); closeKg.Position = UDim2.fromOffset(14, 210)
-		closeKg.BackgroundColor3 = Color3.fromRGB(28, 33, 48); closeKg.Font = Enum.Font.Gotham; closeKg.TextSize = 12
-		closeKg.TextColor3 = Color3.fromRGB(148, 160, 186); closeKg.Text = "Cancel"; closeKg.Parent = card
+		closeKg.BackgroundColor3 = Color3.fromRGB(22, 22, 28); closeKg.Font = Enum.Font.Gotham; closeKg.TextSize = 12
+		closeKg.TextColor3 = Color3.fromRGB(154, 154, 166); closeKg.Text = "Cancel"; closeKg.Parent = card
 		Instance.new("UICorner", closeKg).CornerRadius = UDim.new(0, 8)
 
 		getKeyBtn.MouseButton1Click:Connect(function()
@@ -2241,22 +2243,26 @@ end
 -- EXACT ANIME PIXEL LEGEND X-HUB UI ENGINE
 -- ============================================================================
 local THEME = {
-	Bg = Color3.fromRGB(13, 15, 22),
-	Sidebar = Color3.fromRGB(17, 20, 29),
-	Header = Color3.fromRGB(16, 19, 28),
-	Card = Color3.fromRGB(22, 26, 38),
-	CardHover = Color3.fromRGB(28, 33, 48),
-	Input = Color3.fromRGB(15, 18, 27),
-	Border = Color3.fromRGB(40, 47, 68),
-	Text = Color3.fromRGB(241, 245, 253),
-	Muted = Color3.fromRGB(148, 160, 186),
-	Accent = Color3.fromRGB(99, 102, 241),
-	AccentBright = Color3.fromRGB(129, 140, 248),
+	Bg = Color3.fromRGB(14, 14, 19),
+	Sidebar = Color3.fromRGB(16, 16, 22),
+	Header = Color3.fromRGB(19, 19, 26),
+	Card = Color3.fromRGB(22, 22, 28),
+	CardHover = Color3.fromRGB(29, 29, 37),
+	Input = Color3.fromRGB(12, 12, 17),
+	Border = Color3.fromRGB(36, 36, 48),
+	BorderHi = Color3.fromRGB(54, 54, 70),
+	Text = Color3.fromRGB(244, 244, 246),
+	Muted = Color3.fromRGB(154, 154, 166),
+	Accent = Color3.fromRGB(46, 229, 157),
+	AccentBright = Color3.fromRGB(92, 240, 184),
+	AccentDark = Color3.fromRGB(6, 24, 16),
+	AccentBg = Color3.fromRGB(17, 42, 36),
+	AccentBorder = Color3.fromRGB(36, 118, 86),
 	Cyan = Color3.fromRGB(56, 189, 248),
-	Green = Color3.fromRGB(34, 197, 94),
+	Green = Color3.fromRGB(46, 229, 157),
 	Amber = Color3.fromRGB(245, 158, 11),
 	Red = Color3.fromRGB(239, 68, 68),
-	ToggleOff = Color3.fromRGB(46, 53, 74),
+	ToggleOff = Color3.fromRGB(42, 42, 56),
 }
 
 local function mk(cls: string, props: { [string]: any }, parent: Instance?): any
@@ -2276,10 +2282,10 @@ end
 local function buildXLogo(parent: Instance, sizePx: number, pos: UDim2): Frame
 	local box: Frame = mk("Frame", {
 		Size = UDim2.fromOffset(sizePx, sizePx), Position = pos,
-		BackgroundColor3 = Color3.fromRGB(14, 17, 27), BorderSizePixel = 0, ClipsDescendants = true,
+		BackgroundColor3 = Color3.fromRGB(10, 12, 16), BorderSizePixel = 0, ClipsDescendants = true,
 	}, parent)
-	corner(box, math.max(8, math.floor(sizePx * 0.28)))
-	mk("UIGradient", { Rotation = 135, Color = ColorSequence.new(Color3.fromRGB(28, 34, 54), Color3.fromRGB(10, 12, 20)) }, box)
+	corner(box, math.max(7, math.floor(sizePx * 0.28)))
+	mk("UIGradient", { Rotation = 135, Color = ColorSequence.new(Color3.fromRGB(18, 22, 30), Color3.fromRGB(9, 10, 14)) }, box)
 	local ring = stroke(box, Color3.new(1, 1, 1), 1.8)
 	mk("UIGradient", { Rotation = 45, Color = ColorSequence.new(THEME.Accent, THEME.Cyan) }, ring)
 
@@ -2289,7 +2295,7 @@ local function buildXLogo(parent: Instance, sizePx: number, pos: UDim2): Frame
 		Size = UDim2.fromOffset(innerDim, innerDim), Rotation = 45, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
 	}, box)
 	corner(diamond, math.max(3, math.floor(sizePx * 0.09)))
-	local dStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.72, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, diamond)
+	local dStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.68, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, diamond)
 	mk("UIGradient", { Rotation = 45, Color = ColorSequence.new(THEME.Accent, THEME.Cyan) }, dStroke)
 
 	local backBlade = mk("Frame", {
@@ -2305,7 +2311,7 @@ local function buildXLogo(parent: Instance, sizePx: number, pos: UDim2): Frame
 	local cutout = mk("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(frontW + 4, frontH - 2), Rotation = -36,
-		BackgroundColor3 = Color3.fromRGB(14, 17, 27), BorderSizePixel = 0, ZIndex = 3,
+		BackgroundColor3 = Color3.fromRGB(10, 12, 16), BorderSizePixel = 0, ZIndex = 3,
 	}, box)
 	corner(cutout, 3)
 
@@ -2319,8 +2325,8 @@ local function buildXLogo(parent: Instance, sizePx: number, pos: UDim2): Frame
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(228, 236, 255)),
-			ColorSequenceKeypoint.new(1, THEME.AccentBright),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(218, 252, 238)),
+			ColorSequenceKeypoint.new(1, THEME.Accent),
 		}),
 	}, frontBlade)
 	return box
@@ -2341,46 +2347,57 @@ local function toast(msg: string, col: Color3?)
 end
 notifyToast = toast
 
--- Top-center Tactical HUD
-local hud = mk("Frame", { Size = UDim2.fromOffset(450, 52), Position = UDim2.new(0.5, -225, 0, 10), BackgroundColor3 = THEME.Bg, BackgroundTransparency = 0.08, Visible = cfg.tacticalHUD }, hubGui)
-corner(hud, 12); stroke(hud, THEME.Accent, 1.3)
+-- Top-center Tactical HUD (APL Obsidian + Mint)
+local hud = mk("Frame", { Size = UDim2.fromOffset(450, 50), Position = UDim2.new(0.5, -225, 0, 10), BackgroundColor3 = THEME.Bg, BackgroundTransparency = 0.06, Visible = cfg.tacticalHUD }, hubGui)
+corner(hud, 12); stroke(hud, THEME.AccentBorder, 1.3)
 State.ui.hudFrame = hud
-State.ui.hudTitle = mk("TextLabel", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 5), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = THEME.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Text = "X-HUB GENIUS AI  ·  Ready" }, hud)
-State.ui.hudSub = mk("TextLabel", { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 27), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = THEME.Muted, TextXAlignment = Enum.TextXAlignment.Left, Text = "Simulating exact damage, effectiveness, speed & switch counters" }, hud)
+State.ui.hudTitle = mk("TextLabel", { Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(12, 5), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = THEME.Accent, TextXAlignment = Enum.TextXAlignment.Left, Text = "X-HUB GENIUS AI  ·  Ready" }, hud)
+State.ui.hudSub = mk("TextLabel", { Size = UDim2.new(1, -20, 0, 17), Position = UDim2.fromOffset(12, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = THEME.Muted, TextXAlignment = Enum.TextXAlignment.Left, Text = "Simulating exact damage, effectiveness, speed & switch counters" }, hud)
 
 -- Main APL-style Window
 local win = mk("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(660, 448), BackgroundColor3 = THEME.Bg, BorderSizePixel = 0, Active = true, Draggable = true,
+	Size = UDim2.fromOffset(680, 456), BackgroundColor3 = THEME.Bg, BorderSizePixel = 0, Active = true, Draggable = true,
 }, hubGui)
-corner(win, 14); stroke(win, THEME.Border, 1.3)
+corner(win, 14); stroke(win, THEME.BorderHi, 1.2)
 local winScale: UIScale = mk("UIScale", { Scale = 1 }, win)
 
--- Header
-local header = mk("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = THEME.Header, BorderSizePixel = 0 }, win)
+-- Header (Exact APL Top Bar)
+local header = mk("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = THEME.Header, BorderSizePixel = 0 }, win)
 corner(header, 14)
 mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = THEME.Header, BorderSizePixel = 0 }, header)
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
-buildXLogo(header, 30, UDim2.fromOffset(12, 10))
-mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
-mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.4", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
+buildXLogo(header, 28, UDim2.fromOffset(14, 10))
+mk("TextLabel", { Size = UDim2.fromOffset(168, 22), Position = UDim2.fromOffset(50, 13), BackgroundTransparency = 1, Text = "X-HUB — Aniemon", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 14.5, TextXAlignment = Enum.TextXAlignment.Left }, header)
+
+local verBadge = mk("Frame", { Size = UDim2.fromOffset(54, 20), Position = UDim2.fromOffset(196, 14), BackgroundColor3 = THEME.AccentBg, BorderSizePixel = 0 }, header)
+corner(verBadge, 6); stroke(verBadge, THEME.AccentBorder, 1)
+mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v1.2.5", TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center }, verBadge)
+
+local activePill = mk("Frame", { Size = UDim2.fromOffset(76, 22), Position = UDim2.new(1, -124, 0.5, -11), BackgroundColor3 = THEME.AccentBg, BorderSizePixel = 0 }, header)
+corner(activePill, 11); stroke(activePill, THEME.AccentBorder, 1)
+local activeDot = mk("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0, 10, 0.5, -3), BackgroundColor3 = THEME.Accent, BorderSizePixel = 0 }, activePill)
+corner(activeDot, 3)
+mk("TextLabel", { Size = UDim2.new(1, -22, 1, 0), Position = UDim2.fromOffset(20, 0), BackgroundTransparency = 1, Text = "ACTIVE", TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left }, activePill)
 
 local minBtn: TextButton = mk("TextButton", {
 	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
 	BackgroundColor3 = THEME.Card, Text = "–", TextColor3 = THEME.Muted, Font = Enum.Font.GothamBold, TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0,
 }, header)
 corner(minBtn, 7); stroke(minBtn, THEME.Border, 1)
+trackConn(minBtn.MouseEnter:Connect(function() tw(minBtn, 0.12, { BackgroundColor3 = THEME.CardHover }); minBtn.TextColor3 = THEME.Text end))
+trackConn(minBtn.MouseLeave:Connect(function() tw(minBtn, 0.12, { BackgroundColor3 = THEME.Card }); minBtn.TextColor3 = THEME.Muted end))
 
--- Sidebar
-local sidebar = mk("Frame", { Size = UDim2.new(0, 156, 1, -50), Position = UDim2.fromOffset(0, 50), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, win)
+-- Sidebar (Exact APL Left Rail)
+local sidebar = mk("Frame", { Size = UDim2.new(0, 168, 1, -48), Position = UDim2.fromOffset(0, 48), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, win)
 corner(sidebar, 14)
 mk("Frame", { Size = UDim2.new(0, 14, 1, 0), Position = UDim2.new(1, -14, 0, 0), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, sidebar)
 mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 0), BackgroundColor3 = THEME.Sidebar, BorderSizePixel = 0 }, sidebar)
 mk("Frame", { Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, sidebar)
 
 local navScroll = mk("Frame", { Size = UDim2.new(1, -16, 1, -46), Position = UDim2.fromOffset(8, 10), BackgroundTransparency = 1 }, sidebar)
-mk("UIListLayout", { Padding = UDim.new(0, 5) }, navScroll)
-mk("TextLabel", { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 1, -28), BackgroundTransparency = 1, Text = "Toggle: RightShift", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11 }, sidebar)
+mk("UIListLayout", { Padding = UDim.new(0, 4) }, navScroll)
+mk("TextLabel", { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 1, -28), BackgroundTransparency = 1, Text = "Toggle: RightShift", TextColor3 = THEME.Muted, Font = Enum.Font.Code, TextSize = 10.5 }, sidebar)
 
 -- Floating 44x44 Circular X-HUB Logo Toggle Button (Exact APL Style)
 local toggleBtn: TextButton = mk("TextButton", {
@@ -2423,48 +2440,58 @@ local function nextOrd() kit.ordN += 1 return kit.ordN end
 
 function kit.tab(name: string)
 	local page: ScrollingFrame = mk("ScrollingFrame", {
-		Size = UDim2.new(1, -172, 1, -64), Position = UDim2.fromOffset(164, 58),
-		BackgroundTransparency = 1, ScrollBarThickness = 4, ScrollBarImageColor3 = THEME.Border,
+		Size = UDim2.new(1, -184, 1, -62), Position = UDim2.fromOffset(176, 56),
+		BackgroundTransparency = 1, ScrollBarThickness = 4, ScrollBarImageColor3 = THEME.BorderHi,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false,
 	}, win)
 	mk("UIListLayout", { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }, page)
 	mk("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10) }, page)
 
 	local nb: TextButton = mk("TextButton", {
-		Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = THEME.Card, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 35), BackgroundColor3 = THEME.Sidebar, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
 	}, navScroll)
-	corner(nb, 9)
+	corner(nb, 8)
+	local nbStroke = stroke(nb, THEME.Sidebar, 1)
 	local bar = mk("Frame", { Size = UDim2.new(0, 3, 0, 18), Position = UDim2.new(0, 0, 0.5, -9), BackgroundColor3 = THEME.Accent, BorderSizePixel = 0, Visible = false }, nb)
 	corner(bar, 2)
 	local lbl = mk("TextLabel", { Size = UDim2.new(1, -18, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = name, TextColor3 = THEME.Muted, Font = Enum.Font.GothamBold, TextSize = 12.5, TextXAlignment = Enum.TextXAlignment.Left }, nb)
 
+	trackConn(nb.MouseEnter:Connect(function()
+		if not page.Visible then tw(nb, 0.1, { BackgroundColor3 = THEME.Card }); lbl.TextColor3 = THEME.Text end
+	end))
+	trackConn(nb.MouseLeave:Connect(function()
+		if not page.Visible then tw(nb, 0.1, { BackgroundColor3 = THEME.Sidebar }); lbl.TextColor3 = THEME.Muted end
+	end))
 	trackConn(nb.MouseButton1Click:Connect(function()
 		for k, p in pairs(kit.pages) do p.Visible = (k == name) end
 		for k, info in pairs(kit.navBtns) do
 			local on = (k == name)
-			tw(info.btn, 0.12, { BackgroundColor3 = on and THEME.CardHover or THEME.Sidebar })
-			info.lbl.TextColor3 = on and THEME.Text or THEME.Muted
+			tw(info.btn, 0.12, { BackgroundColor3 = on and THEME.AccentBg or THEME.Sidebar })
+			tw(info.stroke, 0.12, { Color = on and THEME.AccentBorder or THEME.Sidebar })
+			info.lbl.TextColor3 = on and THEME.Accent or THEME.Muted
 			info.bar.Visible = on
 		end
 	end))
 	kit.pages[name] = page
-	kit.navBtns[name] = { btn = nb, lbl = lbl, bar = bar }
+	kit.navBtns[name] = { btn = nb, lbl = lbl, bar = bar, stroke = nbStroke }
 	return page
 end
 
 function kit.section(page: ScrollingFrame, title: string)
-	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = string.upper(title), TextColor3 = THEME.AccentBright, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = nextOrd() }, page)
+	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = string.upper(title), TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = nextOrd() }, page)
 end
 
 function kit.toggle(page: ScrollingFrame, title: string, desc: string, key: string, cb: ((boolean) -> ())?)
+	local isInitOn = cfg[key] == true
 	local card: TextButton = mk("TextButton", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = THEME.Card, Text = "", AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextOrd() }, page)
-	corner(card, 10); stroke(card, THEME.Border, 1)
+	corner(card, 10)
+	local cardStroke = stroke(card, isInitOn and THEME.AccentBorder or THEME.Border, 1)
 	mk("TextLabel", { Size = UDim2.new(1, -76, 0, 17), Position = UDim2.fromOffset(14, 7), BackgroundTransparency = 1, Text = title, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
 	mk("TextLabel", { Size = UDim2.new(1, -76, 0, 15), Position = UDim2.fromOffset(14, 26), BackgroundTransparency = 1, Text = desc, TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
 
-	local track = mk("Frame", { Size = UDim2.fromOffset(42, 22), Position = UDim2.new(1, -56, 0.5, -11), BackgroundColor3 = cfg[key] and THEME.Accent or THEME.ToggleOff, BorderSizePixel = 0 }, card)
+	local track = mk("Frame", { Size = UDim2.fromOffset(42, 22), Position = UDim2.new(1, -56, 0.5, -11), BackgroundColor3 = isInitOn and THEME.Accent or THEME.ToggleOff, BorderSizePixel = 0 }, card)
 	corner(track, 11)
-	local knob = mk("Frame", { Size = UDim2.fromOffset(16, 16), Position = cfg[key] and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, track)
+	local knob = mk("Frame", { Size = UDim2.fromOffset(16, 16), Position = isInitOn and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3), BackgroundColor3 = isInitOn and THEME.AccentDark or Color3.new(1, 1, 1), BorderSizePixel = 0 }, track)
 	corner(knob, 8)
 
 	trackConn(card.MouseEnter:Connect(function() tw(card, 0.12, { BackgroundColor3 = THEME.CardHover }) end))
@@ -2473,8 +2500,9 @@ function kit.toggle(page: ScrollingFrame, title: string, desc: string, key: stri
 		cfg[key] = not cfg[key]
 		saveHubConfig()
 		local on = cfg[key] == true
+		tw(cardStroke, 0.14, { Color = on and THEME.AccentBorder or THEME.Border })
 		tw(track, 0.14, { BackgroundColor3 = on and THEME.Accent or THEME.ToggleOff })
-		tw(knob, 0.14, { Position = on and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3) })
+		tw(knob, 0.14, { Position = on and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3), BackgroundColor3 = on and THEME.AccentDark or Color3.new(1, 1, 1) })
 		if cb then pcall(cb, on) end
 	end))
 end
@@ -2493,10 +2521,11 @@ function kit.segmented(page: ScrollingFrame, title: string, desc: string, opts: 
 	local btns = {}
 	local n = math.max(1, #opts)
 	for _, opt in ipairs(opts) do
+		local isSel = (cfg[key] == opt.v)
 		local b: TextButton = mk("TextButton", {
 			Size = UDim2.new(1 / n, -((n - 1) * 4) / n, 1, 0),
-			BackgroundColor3 = (cfg[key] == opt.v) and THEME.Accent or THEME.Input,
-			Text = opt.t, TextColor3 = (cfg[key] == opt.v) and Color3.new(1, 1, 1) or THEME.Muted,
+			BackgroundColor3 = isSel and THEME.Accent or THEME.Input,
+			Text = opt.t, TextColor3 = isSel and THEME.AccentDark or THEME.Muted,
 			Font = Enum.Font.GothamBold, TextSize = 11, AutoButtonColor = false, BorderSizePixel = 0,
 		}, bar)
 		corner(b, 6)
@@ -2507,7 +2536,7 @@ function kit.segmented(page: ScrollingFrame, title: string, desc: string, opts: 
 			for _, it in ipairs(btns) do
 				local on = (it.opt.v == cfg[key])
 				tw(it.btn, 0.12, { BackgroundColor3 = on and THEME.Accent or THEME.Input })
-				it.btn.TextColor3 = on and Color3.new(1, 1, 1) or THEME.Muted
+				it.btn.TextColor3 = on and THEME.AccentDark or THEME.Muted
 			end
 			if cb then pcall(cb, opt.v) end
 		end))
@@ -2537,12 +2566,15 @@ function kit.button(page: ScrollingFrame, title: string, desc: string, btnText: 
 	corner(card, 10); stroke(card, THEME.Border, 1)
 	mk("TextLabel", { Size = UDim2.new(1, -138, 0, 17), Position = UDim2.fromOffset(14, 6), BackgroundTransparency = 1, Text = title, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 12.5, TextXAlignment = Enum.TextXAlignment.Left }, card)
 	mk("TextLabel", { Size = UDim2.new(1, -138, 0, 14), Position = UDim2.fromOffset(14, 25), BackgroundTransparency = 1, Text = desc, TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	local bgCol = accent or THEME.Accent
+	local isBright = (bgCol == THEME.Accent or bgCol == THEME.Green or bgCol == THEME.Cyan or bgCol == THEME.Amber)
 	local b: TextButton = mk("TextButton", {
 		Size = UDim2.fromOffset(116, 28), Position = UDim2.new(1, -128, 0.5, -14),
-		BackgroundColor3 = accent or THEME.Accent, Text = btnText, TextColor3 = Color3.new(1, 1, 1),
+		BackgroundColor3 = bgCol, Text = btnText, TextColor3 = isBright and THEME.AccentDark or THEME.Text,
 		Font = Enum.Font.GothamBold, TextSize = 11.5, AutoButtonColor = false, BorderSizePixel = 0,
 	}, card)
 	corner(b, 7)
+	if bgCol == THEME.CardHover then stroke(b, THEME.BorderHi, 1) end
 	trackConn(b.MouseButton1Click:Connect(function() pcall(cb, b) end))
 	return b
 end
@@ -3013,10 +3045,11 @@ kit.button(tWorld, "Send Test Webhook", "Sends a test embed to your webhook URL"
 	toast("Test Webhook Sent!", THEME.Green)
 end)
 
--- Activate first tab
+-- Activate first tab (APL Mint highlight)
 kit.pages["Genius AI"].Visible = true
-kit.navBtns["Genius AI"].btn.BackgroundColor3 = THEME.CardHover
-kit.navBtns["Genius AI"].lbl.TextColor3 = THEME.Text
+kit.navBtns["Genius AI"].btn.BackgroundColor3 = THEME.AccentBg
+kit.navBtns["Genius AI"].stroke.Color = THEME.AccentBorder
+kit.navBtns["Genius AI"].lbl.TextColor3 = THEME.Accent
 kit.navBtns["Genius AI"].bar.Visible = true
 
 installHooks()
@@ -3398,5 +3431,5 @@ if cfg.autoUnlockRaids then
 	task.defer(function() unlockAllRaids(true) end)
 end
 
-toast("X-HUB Aniemon v1.2.4 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.4 loaded — Sync-Safe Raid AI + Drop Toast + Genius AI + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
+toast("X-HUB Aniemon v1.2.5 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.5 loaded — Authentic APL UI + Sync-Safe Raid AI + Drop Toast + Auto Unlock Raids + PC Box!")
