@@ -15,8 +15,9 @@ local GAMES = {
 
 local entry = GAMES[game.GameId] or GAMES[game.PlaceId]
 if entry then
+	local url = BASE .. entry.file .. "?v=" .. tostring(os.time())
 	print("[X-HUB] Detected " .. entry.name .. " — loading " .. entry.file .. "...")
-	loadstring(game:HttpGet(BASE .. entry.file))()
+	loadstring(game:HttpGet(url))()
 else
 	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Aniemon. Join discord.gg/eARPSrDaBb"
 	warn("[X-HUB] " .. msg)

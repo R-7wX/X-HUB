@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.1.0 (Exact APL X-HUB UI + Fixed Genius Battle AI + Auto Quest + 1,000,000x DMG)
+-- X-HUB — Aniemon v1.2.0 (Exact APL X-HUB UI + Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -345,7 +345,7 @@ local function sendWebhook(title: string, desc: string, color: number?)
 				Url = url, Method = "POST", Headers = { ["Content-Type"] = "application/json" },
 				Body = HttpService:JSONEncode({
 					username = "X-HUB · Aniemon",
-					embeds = {{ title = title, description = desc, color = color or 6514161, footer = { text = "X-HUB Aniemon v1.1 · " .. LocalPlayer.Name } }},
+					embeds = {{ title = title, description = desc, color = color or 6514161, footer = { text = "X-HUB Aniemon v1.2 · " .. LocalPlayer.Name } }},
 				}),
 			})
 		end)
@@ -2334,7 +2334,7 @@ mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14),
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
 buildXLogo(header, 30, UDim2.fromOffset(12, 10))
 mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
-mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.1.0", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
+mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.0", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
 local minBtn: TextButton = mk("TextButton", {
 	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
@@ -3257,5 +3257,5 @@ end)
 	for _, g in ipairs({ hubGui, toggleGui, toastGui }) do if g then pcall(function() g:Destroy() end) end end
 end
 
-toast("X-HUB Aniemon v1.1.0 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.1.0 loaded — Exact APL UI + Fixed Genius AI + Auto Quest + 1,000,000x DMG!")
+toast("X-HUB Aniemon v1.2.0 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.0 loaded — Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests!")
