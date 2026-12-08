@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.1 (Exact APL X-HUB UI + Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests + PC Box Anywhere)
+-- X-HUB — Aniemon v1.2.2 (Exact APL X-HUB UI + Genius AI + Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -267,6 +267,7 @@ local cfg = {
 	infiniteRepel = false,
 
 	autoRaid = false,
+	autoUnlockRaids = false,
 	raidId = "ulquiorra",
 	raidDiff = "easy",
 	bossId = "kizaru",
@@ -2335,7 +2336,7 @@ mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14),
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
 buildXLogo(header, 30, UDim2.fromOffset(12, 10))
 mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
-mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.1", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
+mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.2", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
 local minBtn: TextButton = mk("TextButton", {
 	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
@@ -2652,9 +2653,57 @@ kit.toggle(tWild, "Infinite Repel", "Disables random wild encounters while explo
 
 -- 4. Raids & Bosses
 kit.section(tRaid, "Multiplayer Raids (AA_Raid)")
+local function unlockAllRaids(silent: boolean?): number
+	local G = Mod.Save and Mod.Save.G
+	if not G or not Mod.Raids or type(Mod.Raids.list) ~= "table" then
+		if not silent then toast("Raids / Save module not available", THEME.Red) end
+		return 0
+	end
+	G.flags = G.flags or {}
+	local newly, total = 0, 0
+	for _, r in pairs(Mod.Raids.list) do
+		if type(r) == "table" then
+			total += 1
+			local changed = false
+			if type(r.unlockFlag) == "string" and not G.flags[r.unlockFlag] then
+				G.flags[r.unlockFlag] = true
+				changed = true
+			end
+			if type(r.requireFlag) == "string" and not G.flags[r.requireFlag] then
+				G.flags[r.requireFlag] = true
+				changed = true
+			end
+			if changed then newly += 1 end
+		end
+	end
+	if not G.flags.lua_garganta_cv then
+		G.flags.lua_garganta_cv = true
+	end
+	if newly > 0 or not silent then
+		pcall(function()
+			if Mod.Save and type(Mod.Save.request) == "function" then
+				Mod.Save.request(G, true)
+			end
+		end)
+		pcall(function()
+			if Mod.ObjectiveHUD and type(Mod.ObjectiveHUD.refresh) == "function" then
+				Mod.ObjectiveHUD.refresh(G)
+			end
+		end)
+	end
+	if not silent then
+		if newly > 0 then
+			toast("Unlocked " .. newly .. " raid(s)! (" .. total .. " total synced)", THEME.Green)
+		else
+			toast("All " .. total .. " raids already unlocked & synced!", THEME.Cyan)
+		end
+	end
+	return newly
+end
+
 local raidOpts = {}
 if Mod.Raids and type(Mod.Raids.list) == "table" then
-	local order = { "ulquiorra", "dio", "itachi" }
+	local order = { "ulquiorra", "dio", "itachi", "lua_yoriichi", "lua_michikatsu" }
 	local seen = {}
 	for _, id in ipairs(order) do
 		local r = Mod.Raids.list[id]
@@ -2681,11 +2730,19 @@ kit.toggle(tRaid, "Auto Raid Farm", "Auto-starts Solo raid with your strongest A
 		task.spawn(function() raidStep(true) end)
 	end
 end)
+kit.toggle(tRaid, "Auto Unlock All Raids", "Auto-unlocks Ulquiorra, DIO, Itachi, Yoriichi & Kokushibo in Raid Machine & syncs to server", "autoUnlockRaids", function(on)
+	if on then unlockAllRaids(false) end
+end)
+kit.button(tRaid, "Unlock All Raids Now", "Instantly unlocks all 5 Raid rifts in Raid Machine (min Lv still applies)", "Unlock All", THEME.Green, function()
+	unlockAllRaids(false)
+end)
 kit.button(tRaid, "Start Raid Now", "Immediately starts selected raid (shows exact error if Lv too low)", "Start Raid", THEME.Green, function()
+	if cfg.autoUnlockRaids then unlockAllRaids(true) end
 	task.spawn(function() raidStep(true) end)
 end)
 kit.button(tRaid, "Open Raid Machine Anywhere", "Opens the official Raid Machine UI without walking to Hub", "Open Machine", THEME.Accent, function()
 	if Mod.RaidScreen and type(Mod.RaidScreen.machine) == "function" and Mod.Save and Mod.Save.G then
+		if cfg.autoUnlockRaids then unlockAllRaids(true) end
 		task.spawn(function() pcall(Mod.RaidScreen.machine, Mod.Save.G) end)
 	else
 		toast("RaidScreen not available", THEME.Red)
@@ -3310,5 +3367,9 @@ end)
 	for _, g in ipairs({ hubGui, toggleGui, toastGui }) do if g then pcall(function() g:Destroy() end) end end
 end
 
-toast("X-HUB Aniemon v1.2.1 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.1 loaded — Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
+if cfg.autoUnlockRaids then
+	task.defer(function() unlockAllRaids(true) end)
+end
+
+toast("X-HUB Aniemon v1.2.2 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.2 loaded — Genius AI + Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
