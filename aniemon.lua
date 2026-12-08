@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.2 (Exact APL X-HUB UI + Genius AI + Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
+-- X-HUB — Aniemon v1.2.3 (Exact APL X-HUB UI + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -1728,7 +1728,7 @@ local function raidStep(manualTrigger: boolean?)
 	-- Easy mode: use "solo" directly (same action as RaidScreen's SOLO button!)
 	if diff ~= "hard" then
 		-- If stuck in a stale solo party, leave it first so "solo" starts cleanly
-		if st.party and Mod.RaidScreen.party and Mod.RaidScreen.party.members and #Mod.RaidScreen.party.members <= 1 then
+		if st.party and (not Mod.RaidScreen.party or not Mod.RaidScreen.party.members or #Mod.RaidScreen.party.members <= 1) then
 			pcall(Mod.RaidScreen.call, "leave")
 			task.wait(0.2)
 		end
@@ -1739,7 +1739,11 @@ local function raidStep(manualTrigger: boolean?)
 			if manualTrigger and notifyToast then notifyToast("Starting " .. raidName .. " Solo Raid!", COL_GREEN) end
 		else
 			local errMsg = (type(res) == "table" and res.err) or "Couldn't start solo raid."
-			setHUD("AUTO RAID ⚠ " .. tostring(errMsg), string.format("%s (%s) · Slot #%d Lv.%d", raidName, diff, bestSlot, bestLv))
+			local subMsg = string.format("%s (%s) · Slot #%d Lv.%d", raidName, diff, bestSlot, bestLv)
+			if string.find(string.lower(tostring(errMsg)), "busy", 1, true) then
+				subMsg = "Server raid flag stuck — rejoin game once to clear!"
+			end
+			setHUD("AUTO RAID ⚠ " .. tostring(errMsg), subMsg)
 			if manualTrigger or State.lastRaidErr ~= errMsg then
 				State.lastRaidErr = errMsg
 				if notifyToast then notifyToast("Raid: " .. tostring(errMsg), COL_AMBER) end
@@ -1793,6 +1797,15 @@ end
 -- ============================================================================
 -- HOOKS (Formulas + BattleUI + Fast Battle)
 -- ============================================================================
+local function isInRaidSimulation(): boolean
+	if LocalPlayer:GetAttribute("AA_InRaid") == true then return true end
+	local pg = LocalPlayer:FindFirstChild("PlayerGui")
+	local aa = pg and pg:FindFirstChild("AventuraAnime")
+	local canvas = aa and aa:FindFirstChild("Canvas")
+	local battle = canvas and canvas:FindFirstChild("Battle")
+	return (battle and battle:FindFirstChild("RaidHUD") ~= nil) or false
+end
+
 local function installHooks()
 	if Mod.Formulas then
 		if not State.orig.catch and Mod.Formulas.catch then
@@ -1812,13 +1825,18 @@ local function installHooks()
 		if not State.orig.accStageMul and Mod.Formulas.accStageMul then
 			State.orig.accStageMul = Mod.Formulas.accStageMul
 			Mod.Formulas.accStageMul = function(a1)
-				if cfg.accuracy100 then return 99 end
+				-- Never override accuracy in Raids (server runs deterministic lockstep simulation)
+				if cfg.accuracy100 and not isInRaidSimulation() then return 99 end
 				return State.orig.accStageMul(a1)
 			end
 		end
 		if not State.orig.damage and Mod.Formulas.damage then
 			State.orig.damage = Mod.Formulas.damage
 			Mod.Formulas.damage = function(atkB, defB, move, opts)
+				-- Never override damage/crit in Raids (prevents client-server lockstep desync & freeze!)
+				if isInRaidSimulation() then
+					return State.orig.damage(atkB, defB, move, opts)
+				end
 				local o = opts
 				local atkIsP = atkB and atkB.mon and isPlayerMon(atkB.mon)
 				local defIsP = defB and defB.mon and isPlayerMon(defB.mon)
@@ -2336,7 +2354,7 @@ mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14),
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
 buildXLogo(header, 30, UDim2.fromOffset(12, 10))
 mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
-mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.2", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
+mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.3", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
 local minBtn: TextButton = mk("TextButton", {
 	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
@@ -3371,5 +3389,5 @@ if cfg.autoUnlockRaids then
 	task.defer(function() unlockAllRaids(true) end)
 end
 
-toast("X-HUB Aniemon v1.2.2 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.2 loaded — Genius AI + Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
+toast("X-HUB Aniemon v1.2.3 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.3 loaded — Sync-Safe Raid AI + Genius AI + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
