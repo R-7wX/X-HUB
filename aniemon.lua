@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.3 (Exact APL X-HUB UI + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
+-- X-HUB — Aniemon v1.2.4 (Exact APL X-HUB UI + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -2101,11 +2101,20 @@ local function installHooks()
 				if Mod.RaidScene and type(Mod.RaidScene.stopLoops) == "function" then
 					pcall(Mod.RaidScene.stopLoops, 0)
 				end
+				local info = (type(a1) == "table" and a1.drop) and a1 or ((type(a2) == "table" and a2.drop) and a2 or nil)
 				local dropTxt = "Raid reward claimed!"
-				if type(a2) == "table" and type(a2.drop) == "table" and a2.drop.item then
-					dropTxt = "Drop: " .. tostring(a2.drop.item) .. " x" .. tostring(a2.drop.qty or 1)
+				local isRare = false
+				if info and type(info.drop) == "table" and info.drop.item then
+					local itId = tostring(info.drop.item)
+					local itData = Mod.Data and Mod.Data.Items and Mod.Data.Items[itId]
+					local itName = (itData and (itData.name or itData.nome)) or itId
+					local qty = tonumber(info.drop.qty) or 1
+					local coins = tonumber(info.money) or 0
+					isRare = info.drop.rare == true
+					dropTxt = string.format("%s%s x%d%s", isRare and "[RARE] " or "", itName, qty, coins > 0 and ("  +" .. coins .. " coins") or "")
 				end
 				setHUD("AUTO RAID ▶ Chest Claimed!", dropTxt)
+				if notifyToast then notifyToast("Raid Drop: " .. dropTxt, isRare and COL_AMBER or COL_GREEN) end
 				task.wait(0.15)
 				return
 			end
@@ -2354,7 +2363,7 @@ mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14),
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
 buildXLogo(header, 30, UDim2.fromOffset(12, 10))
 mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
-mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.3", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
+mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.4", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
 local minBtn: TextButton = mk("TextButton", {
 	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
@@ -3389,5 +3398,5 @@ if cfg.autoUnlockRaids then
 	task.defer(function() unlockAllRaids(true) end)
 end
 
-toast("X-HUB Aniemon v1.2.3 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.3 loaded — Sync-Safe Raid AI + Genius AI + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
+toast("X-HUB Aniemon v1.2.4 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.4 loaded — Sync-Safe Raid AI + Drop Toast + Genius AI + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
