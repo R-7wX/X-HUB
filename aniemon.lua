@@ -196,10 +196,14 @@ local Mod = {
 	MapData = reqMod(AA:FindFirstChild("MapData")),
 	Formulas = reqMod(AA:FindFirstChild("Formulas")),
 	BattleLogic = reqMod(AA:FindFirstChild("BattleLogic")),
+	Progression = reqMod(AA:FindFirstChild("Progression")),
 	Creature = reqMod(AA:FindFirstChild("Creature")),
 	Raids = reqMod(AA:FindFirstChild("Raids")),
 	Bosses = reqMod(AA:FindFirstChild("Bosses")),
 	BattleUI = reqMod(ClientFolder and ClientFolder:FindFirstChild("BattleUI")),
+	DuoBattleUI = reqMod(ClientFolder and ClientFolder:FindFirstChild("DuoBattleUI")),
+	BattlePanels = reqMod(ClientFolder and ClientFolder:FindFirstChild("BattlePanels")),
+	Prancha = reqMod(ClientFolder and ClientFolder:FindFirstChild("Prancha")),
 	BattleMenus = reqMod(ClientFolder and ClientFolder:FindFirstChild("BattleMenus")),
 	SkillAnim = reqMod(ClientFolder and ClientFolder:FindFirstChild("SkillAnim")),
 	Save = reqMod(ClientFolder and ClientFolder:FindFirstChild("Save")),
@@ -209,8 +213,16 @@ local Mod = {
 	Dialog = reqMod(ClientFolder and ClientFolder:FindFirstChild("Dialog")),
 	Input = reqMod(ClientFolder and ClientFolder:FindFirstChild("Input")),
 	RaidScreen = reqMod(ClientFolder and ClientFolder:FindFirstChild("RaidScreen")),
+	RaidUI = reqMod(ClientFolder and ClientFolder:FindFirstChild("RaidUI")),
+	RaidChest = reqMod(ClientFolder and ClientFolder:FindFirstChild("RaidChest")),
+	RaidScene = reqMod(ClientFolder and ClientFolder:FindFirstChild("RaidScene")),
 	ResinaMinigame = reqMod(ClientFolder and ClientFolder:FindFirstChild("ResinaMinigame")),
+	Arco43 = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Arco43")),
 	CorteSelo = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("CorteSelo")),
+	Canhao = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Canhao")),
+	Furtividade = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Furtividade")),
+	Petalas = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Petalas")),
+	Limpador = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Limpador")),
 	Minigames48 = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Minigames48")),
 	Minigames49 = reqMod(ClientFolder and ClientFolder:FindFirstChild("Arco4") and ClientFolder.Arco4:FindFirstChild("Minigames49")),
 }
@@ -242,6 +254,7 @@ local cfg = {
 	enemyDmgMult = 1,
 
 	autoWildFarm = false,
+	autoHuntTarget = false,
 	autoCatchShiny = true,
 	autoCatchAlpha = true,
 	targetSpecies = "",
@@ -340,8 +353,10 @@ local function sendWebhook(title: string, desc: string, color: number?)
 end
 
 local function setHUD(title: string, detail: string)
-	if State.ui.hudTitle then State.ui.hudTitle.Text = title end
-	if State.ui.hudSub then State.ui.hudSub.Text = detail end
+	-- Safe from any thread identity (game Identity-2 hooks cannot touch CoreGui/gethui Instances directly!)
+	State.hudTitle = title
+	State.hudDetail = detail
+	State.hudDirty = true
 end
 
 local function getTypes(mon)
@@ -418,7 +433,11 @@ function AI.estimateMoveDamage(atkMon, defMon, moveData)
 	local level = math.max(1, tonumber(atkMon.level) or 1)
 
 	local hits = 1
-	if Mod.BattleLogic and Mod.BattleLogic.hitsOf then
+	if type(moveData.hitPowers) == "table" and #moveData.hitPowers > 0 then
+		local sumP = 0
+		for _, hp in ipairs(moveData.hitPowers) do sumP += (tonumber(hp) or 0) end
+		if sumP > 0 then power = sumP end
+	elseif Mod.BattleLogic and Mod.BattleLogic.hitsOf then
 		local ok, h = pcall(Mod.BattleLogic.hitsOf, moveData)
 		if ok and tonumber(h) and tonumber(h) > 1 then hits = tonumber(h) end
 	end
@@ -469,9 +488,20 @@ function AI.bestMoveFor(myMon, foeMon, blocked)
 	local foeThreat = AI.estimateFoeThreat(foeMon, myMon)
 	local surviveHits = foeThreat > 0 and (myHp / foeThreat) or 9
 
+	local function isMoveUsable(mon, slot, mv, blk)
+		if not mv or not mv.id then return false end
+		if (tonumber(mv.pp) or 0) <= 0 then return false end
+		if type(blk) == "table" and blk[slot] then return false end
+		if Mod.Progression and type(Mod.Progression.canUse) == "function" then
+			local okU, can = pcall(Mod.Progression.canUse, mon, mv.id)
+			if okU and can == false then return false end
+		end
+		return true
+	end
+
 	for slot = 1, 4 do
 		local mv = myMon and myMon.moves and myMon.moves[slot]
-		if mv and (tonumber(mv.pp) or 0) > 0 and not (blocked and blocked[slot]) then
+		if isMoveUsable(myMon, slot, mv, blocked) then
 			local mData = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
 			if mData then
 				local acc = math.clamp(tonumber(mData.acc) or 100, 1, 100) / 100
@@ -493,12 +523,17 @@ function AI.bestMoveFor(myMon, foeMon, blocked)
 						score = (effAvg * acc) + prioBonus
 						tag = string.format("%.1fx · ~%d dmg (%.0f%% acc)", eff, effAvg, acc * 100)
 					end
+				elseif mData.cat ~= "sta" then
+					-- Damaging move with unknown foeMon (e.g. BattleMenus.moves fallback): score by raw power * acc
+					local pwr = tonumber(mData.power) or 40
+					score = pwr * acc
+					tag = string.format("Attack (%d pwr)", pwr)
 				elseif mData.cat == "sta" then
 					if (mData.heal or mData.drain) and (myHp / myMaxHp) < 0.45 and surviveHits >= 1.1 then
 						score, tag = 45000, "Tactical Heal"
 					elseif mData.status and foeMon and not foeMon.status and surviveHits >= 2.2 then
 						score, tag = 12000 * acc, "Inflict " .. tostring(mData.status)
-					elseif mData.boosts and surviveHits >= 2.5 then
+					elseif (type(mData.self) == "table" or type(mData.boosts) == "table") and surviveHits >= 2.5 and cfg.dmgMult <= 1 then
 						score, tag = 9000, "Setup Boost"
 					else
 						score, tag = 1, "Status"
@@ -506,7 +541,7 @@ function AI.bestMoveFor(myMon, foeMon, blocked)
 				end
 
 				if not best or score > best.score then
-					best = { slot = slot, name = mData.name or mv.id, score = score, minDmg = minDmg, avgDmg = avgDmg, eff = eff, tag = tag, isKO = (math.floor(minDmg * math.max(1, cfg.dmgMult)) >= foeHp) }
+					best = { slot = slot, name = mData.name or mv.id, score = score, minDmg = minDmg, avgDmg = avgDmg, eff = eff, tag = tag, isKO = (foeMon ~= nil and math.floor(minDmg * math.max(1, cfg.dmgMult)) >= foeHp) }
 				end
 			end
 		end
@@ -579,7 +614,7 @@ function AI.shouldCatchWild(foeMon)
 	return false, ""
 end
 
--- Genius Skill Analyzer: evaluates a move specifically for this character's stats (Atk vs SpA) & STAB
+-- Genius Skill Analyzer: evaluates a move specifically for this character's stats (Atk vs SpA), STAB & Aniemon move fields
 function AI.scoreMoveForMon(mon, moveId)
 	if not mon or not moveId or not Mod.Data or not Mod.Data.Moves then return 0 end
 	local mData = Mod.Data.Moves[moveId]
@@ -592,19 +627,53 @@ function AI.scoreMoveForMon(mon, moveId)
 	local myTypes = getTypes(mon)
 
 	if mData.cat == "sta" then
-		if mData.heal or mData.drain then return 72 end
-		if mData.boosts then return 68 end
-		if mData.status then return 58 end
-		return 35
+		-- Transformations, Domain Expansions, Bankai, Awakening are top-tier signature skills
+		if mData.expansion or mData.bankai or mData.awaken or mData.beast or mData.bform then
+			return 115
+		end
+		if mData.heal or mData.drain then
+			local h = tonumber(mData.heal) or 0.35
+			return h >= 0.45 and 78 or 70
+		end
+		-- Aniemon uses mData.self = { atk = 1, spa = 2, ... } for stat boosts (not mData.boosts)
+		local boostTbl = (type(mData.self) == "table" and mData.self) or (type(mData.boosts) == "table" and mData.boosts) or nil
+		if boostTbl then
+			local weighted = 0
+			for st, amt in pairs(boostTbl) do
+				local v = tonumber(amt) or 0
+				if v > 0 then
+					if st == "atk" then weighted += v * (atk / avgOff)
+					elseif st == "spa" then weighted += v * (spa / avgOff)
+					elseif st == "spe" then weighted += v * 1.0
+					else weighted += v * 0.7 end
+				end
+			end
+			if weighted > 0 then
+				return 44 + weighted * 18
+			end
+		end
+		if mData.status or type(mData.foe) == "table" then return 56 end
+		if mData.effect == "guard" or mData.effect == "afterimage" or mData.effect == "barrier" or mData.effect == "reactive" then
+			return 36
+		end
+		return 32
 	end
 
 	local power = tonumber(mData.power) or 0
-	if power <= 0 then return 20 end
-	local hits = 1
-	if Mod.BattleLogic and Mod.BattleLogic.hitsOf then
-		local ok, h = pcall(Mod.BattleLogic.hitsOf, mData)
-		if ok and tonumber(h) and tonumber(h) > 1 then hits = tonumber(h) end
+	local totalPower = power
+	if type(mData.hitPowers) == "table" and #mData.hitPowers > 0 then
+		local sumP = 0
+		for _, hp in ipairs(mData.hitPowers) do sumP += (tonumber(hp) or 0) end
+		if sumP > 0 then totalPower = sumP end
+	else
+		local hits = tonumber(mData.hits) or 1
+		if hits <= 1 and Mod.BattleLogic and Mod.BattleLogic.hitsOf then
+			local ok, h = pcall(Mod.BattleLogic.hitsOf, mData)
+			if ok and tonumber(h) and tonumber(h) > 1 then hits = tonumber(h) end
+		end
+		totalPower = power * hits
 	end
+	if totalPower <= 0 then return 20 end
 
 	local statRatio = (mData.cat == "fis") and (atk / avgOff) or (spa / avgOff)
 	local stab = (mData.type and table.find(myTypes, mData.type) ~= nil) and 1.45 or 1.0
@@ -612,36 +681,218 @@ function AI.scoreMoveForMon(mon, moveId)
 	local prio = tonumber(mData.prio or mData.priority) or 0
 	local crit = tonumber(mData.crit) or 0
 
-	local score = (power * hits) * statRatio * stab * (0.35 + 0.65 * acc)
-	if prio > 0 then score = score * (1 + prio * 0.18) end
+	local score = totalPower * statRatio * stab * (0.35 + 0.65 * acc)
+	if prio > 0 then score = score * (1 + prio * 0.15) end
 	if crit > 0 then score = score * (1 + crit * 0.1) end
+	if mData.exclusive and mon.species and mData.exclusive == mon.species then
+		score = score * 1.08
+	end
 	return score
 end
 
 function AI.pickMoveToForget(mon, newMoveId)
 	if not mon or not newMoveId or type(mon.moves) ~= "table" then return nil end
+	local newMd = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[newMoveId]
+	local newName = (newMd and newMd.name) or tostring(newMoveId)
+	local newIsSta = newMd and newMd.cat == "sta"
 	local newScore = AI.scoreMoveForMon(mon, newMoveId)
+
+	-- Count existing status vs attacking moves to keep a balanced moveset
+	local staCount = 0
+	for slot = 1, 4 do
+		local mv = mon.moves[slot]
+		local md = mv and mv.id and Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
+		if md and md.cat == "sta" then staCount += 1 end
+	end
+
 	local worstSlot, worstScore, worstName = nil, 1e9, "?"
 	for slot = 1, 4 do
 		local mv = mon.moves[slot]
 		if mv and mv.id then
-			local sc = AI.scoreMoveForMon(mon, mv.id)
-			if sc < worstScore then
-				worstScore = sc
-				worstSlot = slot
-				local md = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
-				worstName = (md and md.name) or tostring(mv.id)
+			local md = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
+			local isSta = md and md.cat == "sta"
+			-- If mon already has >= 2 status moves and new move is also status, only consider replacing a status move
+			if not (newIsSta and staCount >= 2 and not isSta) then
+				local sc = AI.scoreMoveForMon(mon, mv.id)
+				if sc < worstScore then
+					worstScore = sc
+					worstSlot = slot
+					worstName = (md and md.name) or tostring(mv.id)
+				end
 			end
 		end
 	end
-	local newMd = Mod.Data and Mod.Data.Moves and Mod.Data.Moves[newMoveId]
-	local newName = (newMd and newMd.name) or tostring(newMoveId)
+
 	if worstSlot and newScore > worstScore * 1.04 then
 		setHUD("SKILL AI ▶ Learned " .. newName, string.format("%s forgot %s (%.0f → %.0f)", getMonName(mon), worstName, worstScore, newScore))
 		return worstSlot
 	end
 	setHUD("SKILL AI ▶ Skipped " .. newName, string.format("%s kept stronger moveset (%.0f <= %.0f)", getMonName(mon), newScore, worstScore))
 	return nil
+end
+
+-- Fallback UI Auto-Resolver: handles AprenderGolpe even if it was already open before X-HUB loaded
+local lastLearnResolve = 0
+local function fireBtnActivated(btn)
+	if not btn then return false end
+	local env: any = getfenv()
+	local gc = env.getconnections or (env.getgenv and env.getgenv().getconnections)
+	if typeof(gc) == "function" then
+		local ok, conns = pcall(gc, btn.Activated)
+		if ok and type(conns) == "table" and #conns > 0 then
+			for _, c in ipairs(conns) do pcall(function() c:Fire() end) end
+			return true
+		end
+	end
+	local fs = env.firesignal or (env.getgenv and env.getgenv().firesignal)
+	if typeof(fs) == "function" then
+		local ok = pcall(fs, btn.Activated)
+		if ok then return true end
+	end
+	return false
+end
+
+local function clickConfirmarIfOpen(dlg)
+	local conf = dlg and dlg:FindFirstChild("Confirmar")
+	if not conf then return false end
+	local painel = conf:FindFirstChild("Painel")
+	if not painel then return false end
+	local cBtns = {}
+	for _, c in ipairs(painel:GetChildren()) do
+		if c.Name == "Botao" and (c:IsA("TextButton") or c:IsA("ImageButton")) then
+			table.insert(cBtns, c)
+		end
+	end
+	table.sort(cBtns, function(a, b) return a.AbsolutePosition.X < b.AbsolutePosition.X end)
+	if cBtns[1] then
+		fireBtnActivated(cBtns[1]) -- Left button = Confirm / Yes
+		return true
+	end
+	return false
+end
+
+local function autoResolveOpenLearnMoveUI()
+	if not cfg.autoLearnBestMove then return end
+	if os.clock() - lastLearnResolve < 0.6 then return end
+	local aaGui = PlayerGui:FindFirstChild("AventuraAnime")
+	local canvas = aaGui and aaGui:FindFirstChild("Canvas")
+	local dlg = canvas and canvas:FindFirstChild("Dialog")
+	local ag = dlg and dlg:FindFirstChild("AprenderGolpe")
+	if not ag then return end
+
+	-- If Confirmar dialog is already open over AprenderGolpe, confirm it immediately
+	if clickConfirmarIfOpen(dlg) then
+		lastLearnResolve = os.clock()
+		return
+	end
+
+	local pr = ag:FindFirstChild("Prancha")
+	if not pr then return end
+	local gn = pr:FindFirstChild("GolpeNovo")
+
+	local rowBtns, actBtns = {}, {}
+	if gn then
+		for _, c in ipairs(gn:GetChildren()) do
+			if c.Name == "Botao" and (c:IsA("TextButton") or c:IsA("ImageButton")) then
+				table.insert(rowBtns, c)
+			end
+		end
+		table.sort(rowBtns, function(a, b) return a.AbsolutePosition.Y < b.AbsolutePosition.Y end)
+	end
+	for _, c in ipairs(pr:GetChildren()) do
+		if c.Name == "Botao" and (c:IsA("TextButton") or c:IsA("ImageButton")) then
+			table.insert(actBtns, c)
+		end
+	end
+	table.sort(actBtns, function(a, b) return a.AbsolutePosition.X < b.AbsolutePosition.X end)
+	if #actBtns < 2 then return end
+
+	-- Extract mon, newMoveId, and relearn flag from button Activated closure upvalues
+	local foundMon, foundMoveId, isRelearn = nil, nil, false
+	local movesMap = Mod.Data and Mod.Data.Moves or {}
+	local visited = {}
+	local function scanVal(val, depth)
+		if depth > 4 or val == nil then return end
+		local t = typeof(val)
+		if t == "function" then
+			if visited[val] then return end
+			visited[val] = true
+			if debug and debug.getupvalues then
+				local ok, ups = pcall(debug.getupvalues, val)
+				if ok and type(ups) == "table" then
+					for _, u in pairs(ups) do scanVal(u, depth + 1) end
+				end
+			end
+		elseif t == "table" then
+			if visited[val] then return end
+			visited[val] = true
+			if val.relearn == true then isRelearn = true end
+			if not foundMon and val.species and type(val.moves) == "table" then
+				foundMon = val
+			end
+			if not foundMoveId and type(val.id) == "string" and movesMap[val.id] and val.cat and val.name then
+				-- Candidate move table (could be u8 = Data.Moves[newMoveId])
+				if foundMon then
+					local alreadyHas = false
+					for _, m in ipairs(foundMon.moves) do
+						if m and m.id == val.id then alreadyHas = true break end
+					end
+					if not alreadyHas then foundMoveId = val.id end
+				end
+			end
+			if depth <= 2 then
+				for _, u in pairs(val) do
+					if typeof(u) == "function" or typeof(u) == "table" or typeof(u) == "string" then
+						scanVal(u, depth + 1)
+					end
+				end
+			end
+		elseif t == "string" then
+			if not foundMoveId and movesMap[val] then
+				if foundMon then
+					local alreadyHas = false
+					for _, m in ipairs(foundMon.moves) do
+						if m and m.id == val then alreadyHas = true break end
+					end
+					if not alreadyHas then foundMoveId = val end
+				end
+			end
+		end
+	end
+
+	local env: any = getfenv()
+	local gc = env.getconnections or (env.getgenv and env.getgenv().getconnections)
+	if typeof(gc) == "function" then
+		for _, btn in ipairs({ actBtns[1], actBtns[2], rowBtns[5], rowBtns[1] }) do
+			if btn then
+				local ok, conns = pcall(gc, btn.Activated)
+				if ok and type(conns) == "table" then
+					for _, c in ipairs(conns) do
+						if c.Function then scanVal(c.Function, 1) end
+					end
+				end
+			end
+		end
+	end
+
+	if isRelearn then return end
+	lastLearnResolve = os.clock()
+
+	local slot = nil
+	if foundMon and foundMoveId then
+		local ok, s = pcall(AI.pickMoveToForget, foundMon, foundMoveId)
+		if ok then slot = s end
+	end
+
+	if slot and rowBtns[slot] then
+		fireBtnActivated(rowBtns[slot])
+		task.wait(0.12)
+		fireBtnActivated(actBtns[1]) -- FORGET selected move
+	else
+		fireBtnActivated(actBtns[2]) -- DON'T LEARN
+	end
+	task.wait(0.15)
+	clickConfirmarIfOpen(dlg)
 end
 
 function AI.decideAction(selfUI, playerMon, _bag, ctx)
@@ -666,8 +917,8 @@ function AI.decideAction(selfUI, playerMon, _bag, ctx)
 				setHUD("CATCH ▶ " .. orb, why .. " · " .. getMonName(foeMon))
 				return { kind = "item", item = orb }
 			end
-		elseif cfg.shinyHuntFlee then
-			setHUD("FLEE ▶ Shiny Hunt", "Skipping " .. getMonName(foeMon))
+		elseif cfg.shinyHuntFlee or (cfg.autoHuntTarget and #(string.gsub(tostring(cfg.targetSpecies or ""), "^%s*(.-)%s*$", "%1")) > 0) then
+			setHUD("FLEE ▶ Hunting " .. tostring(cfg.targetSpecies ~= "" and cfg.targetSpecies or "Shiny"), "Skipping " .. getMonName(foeMon))
 			return { kind = "run" }
 		end
 	end
@@ -680,6 +931,7 @@ function AI.decideAction(selfUI, playerMon, _bag, ctx)
 	local outspeeds = AI.effectiveSpeed(playerMon) >= AI.effectiveSpeed(foeMon)
 
 	if bestMove and bestMove.isKO and outspeeds then
+		State.justSwitched = false
 		setHUD("FIGHT ▶ " .. bestMove.name, bestMove.tag .. " · Outspeeds")
 		return { kind = "fight", slot = bestMove.slot }
 	end
@@ -687,23 +939,36 @@ function AI.decideAction(selfUI, playerMon, _bag, ctx)
 	if cfg.smartHeal and not ctx.onlyFight and hpPct <= cfg.healThresholdPct and foeThreat >= myHp * 0.65 then
 		local healItem = AI.pickBestHealItem()
 		if healItem then
+			State.justSwitched = false
 			setHUD("HEAL ▶ " .. healItem, string.format("HP %.0f%% · Threat ~%d dmg", hpPct, foeThreat))
 			return { kind = "item", item = healItem, target = curIdx }
 		end
 	end
 
-	if cfg.smartSwitch and not ctx.onlyFight and #party > 1 and foeMon then
+	-- Anti-ping-pong Smart Switch: never switch twice in a row, never switch if we can 1-hit KO, never switch in 2v2 Duo if bench isn't strictly better
+	local isDuo = (ctx.duo == true) or (ctx.duoCanBack ~= nil)
+	if cfg.smartSwitch and not ctx.onlyFight and not isDuo and not State.justSwitched and #party > 1 and foeMon then
 		local walled = (not bestMove) or (bestMove.eff <= 0.5 and not bestMove.isKO)
-		local lethalDanger = (not outspeeds) and (foeThreat >= myHp) and (foeEff >= 2)
+		local lethalDanger = (not outspeeds) and (foeThreat >= myHp) and (foeEff >= 2) and not (bestMove and bestMove.isKO)
 		if walled or lethalDanger then
 			local swIdx, _, swReason = AI.bestSwitchFor(party, curIdx, foeMon)
-			if swIdx then
-				setHUD("SWITCH ▶ Slot #" .. swIdx, (walled and "Walled! " or "Danger! ") .. swReason)
-				return { kind = "switch", index = swIdx }
+			if swIdx and party[swIdx] then
+				local swMon = party[swIdx]
+				local swMove = AI.bestMoveFor(swMon, foeMon, nil)
+				local swThreat, swFoeEff = AI.estimateFoeThreat(foeMon, swMon)
+				local swWalled = (not swMove) or (swMove.eff <= 0.5 and not swMove.isKO)
+				local swLethal = (AI.effectiveSpeed(swMon) < AI.effectiveSpeed(foeMon)) and (swThreat >= (tonumber(swMon.hp) or 1)) and (swFoeEff >= 2)
+				-- Only switch if the bench mon actually improves the matchup!
+				if not swWalled and not swLethal then
+					State.justSwitched = true
+					setHUD("SWITCH ▶ Slot #" .. swIdx, (walled and "Walled! " or "Danger! ") .. swReason)
+					return { kind = "switch", index = swIdx }
+				end
 			end
 		end
 	end
 
+	State.justSwitched = false
 	if bestMove then
 		setHUD("FIGHT ▶ " .. bestMove.name, bestMove.tag)
 		return { kind = "fight", slot = bestMove.slot }
@@ -733,6 +998,16 @@ function Quest.resolveTarget()
 	if not okT or type(tgt) ~= "table" then return nil, objText end
 
 	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
+
+	-- Sports Festival Cavalry Battle partner selection: recruit Momo (h_momo) when A3Cavalaria partner HUD is active
+	if curMap == "estadio_vestiario" and G.flags and not G.flags.a3_cavalaria then
+		local aaGui = PlayerGui:FindFirstChild("AventuraAnime")
+		local menuL = aaGui and aaGui:FindFirstChild("Canvas") and aaGui.Canvas:FindFirstChild("Menu")
+		if menuL and menuL:FindFirstChild("A3Cavalaria") then
+			return { map = "estadio_vestiario", x = 13, y = 4, npc = "h_momo", isNpc = true }, "Recruiting Cavalry partner (Momo)"
+		end
+	end
+
 	local mapName = tgt.map or curMap
 	local tx, ty = tonumber(tgt.x), tonumber(tgt.y)
 	local isNpc = (tgt.npc ~= nil)
@@ -789,31 +1064,148 @@ function Quest.resolveTarget()
 	end
 
 	if mapName and tx and ty then
+		-- If ObjectiveHUD gave raw (x,y) without .npc, check if an active NPC stands on or 1 tile next to (tx,ty) (e.g. Ground Beta robots gb_r1e / gb_r2b)
+		if not isNpc then
+			local md = getMapEntry(mapName)
+			local flags = G.flags or {}
+			if md and type(md.npcs) == "table" then
+				local bestN, bestD = nil, 2
+				for _, n in ipairs(md.npcs) do
+					if type(n) == "table" and n.x and n.y then
+						local d = math.abs(tonumber(n.x) - tx) + math.abs(tonumber(n.y) - ty)
+						if d <= 1 and d < bestD then
+							local hidden = (n.hideIf and flags[n.hideIf]) or (n.flag and not flags[n.flag])
+							if not hidden then
+								bestD, bestN = d, n
+							end
+						end
+					end
+				end
+				if bestN then
+					isNpc = true
+					-- Keep live (tx, ty) from ObjectiveHUD (patrolling NPCs like gb_r2b move from their static MapData spawn!)
+					tgt = { map = mapName, x = tx, y = ty, npc = bestN.id or bestN.name }
+				end
+			end
+			-- Also check interactable signs (e.g. camp bus aloj_onibus) at (tx, ty), unless a warp, exit, or story trigger sits on the same tile
+			if not isNpc and md and type(md.signs) == "table" then
+				local hasPortalOrTriggerHere = false
+				for _, list in ipairs({ md.warps, md.exits }) do
+					if type(list) == "table" then
+						for _, w in ipairs(list) do
+							if type(w) == "table" and w.to and tonumber(w.x) == tx and tonumber(w.y) == ty then
+								hasPortalOrTriggerHere = true
+								break
+							end
+						end
+					end
+					if hasPortalOrTriggerHere then break end
+				end
+				if not hasPortalOrTriggerHere and type(md.triggers) == "table" then
+					for _, tr in ipairs(md.triggers) do
+						if type(tr) == "table" and tr.id and tonumber(tr.x) == tx and tonumber(tr.y) == ty and string.sub(tostring(tr.id), 1, 3) ~= "tr:" then
+							hasPortalOrTriggerHere = true
+							break
+						end
+					end
+				end
+				if not hasPortalOrTriggerHere then
+					for _, sg in ipairs(md.signs) do
+						if type(sg) == "table" and tonumber(sg.x) == tx and tonumber(sg.y) == ty then
+							isNpc = true
+							tgt = { map = mapName, x = tx, y = ty, npc = sg.id or "sign" }
+							break
+						end
+					end
+				end
+			end
+		end
 		return { map = mapName, x = tx, y = ty, npc = tgt.npc, isNpc = isNpc }, objText
 	end
 	return nil, objText
 end
 
-local function findAdjacentWarp(mapName, tx, ty)
+local function findAdjacentWarp(mapName, tx, ty, flags)
 	local md = getMapEntry(mapName)
 	if not md then return nil end
+	local bestW, bestD = nil, 3
 	for _, list in ipairs({ md.warps, md.exits }) do
 		if type(list) == "table" then
 			for _, w in ipairs(list) do
 				if type(w) == "table" and w.to and w.x and w.y then
-					if math.abs(tonumber(w.x) - tx) + math.abs(tonumber(w.y) - ty) <= 1 then
-						return w
+					local needOk = (not w.need) or (type(flags) == "table" and flags[w.need])
+					local d = math.abs(tonumber(w.x) - tx) + math.abs(tonumber(w.y) - ty)
+					if needOk and d <= 2 and d < bestD then
+						bestD, bestW = d, w
 					end
 				end
 			end
 		end
 	end
-	return nil
+	return bestW
+end
+
+local function warpToMap(mapName, x, y, dir)
+	if not Mod.Overworld or not Mod.Overworld.load then return false end
+	local d = dir or "up"
+	local ok = pcall(Mod.Overworld.load, mapName, x, y, d)
+	if not ok then return false end
+	if Mod.Overworld.game then
+		Mod.Overworld.game.location = { map = mapName, x = x, y = y, dir = d }
+	end
+	if Mod.Overworld.handlers and type(Mod.Overworld.handlers.warped) == "function" then
+		task.spawn(function()
+			pcall(Mod.Overworld.handlers.warped, mapName)
+		end)
+	end
+	return true
+end
+
+local function isGameMenuOpen(): boolean
+	local aaGui = PlayerGui:FindFirstChild("AventuraAnime")
+	local canvas = aaGui and aaGui:FindFirstChild("Canvas")
+	if not canvas then return false end
+	local menuLayer = canvas:FindFirstChild("Menu")
+	if menuLayer then
+		for _, c in ipairs(menuLayer:GetChildren()) do
+			if c:IsA("GuiObject") and c.Visible
+				and c.Name ~= "Objetivo" and c.Name ~= "Botoes" and c.Name ~= "HUD"
+				and c.Name ~= "AA_Cena" and not string.find(c.Name, "Cena", 1, true)
+				and not string.find(c.Name, "Faixa", 1, true) and not string.find(c.Name, "Corrida", 1, true)
+				and not string.find(c.Name, "Placar", 1, true) and not string.find(c.Name, "Timer", 1, true) then
+				-- Only treat as a player menu if it actually contains interactive buttons (ignores passive HUDs/overlays)
+				local hasBtn = false
+				for _, d in ipairs(c:GetDescendants()) do
+					if (d:IsA("TextButton") or d:IsA("ImageButton")) and d.Visible then
+						hasBtn = true
+						break
+					end
+				end
+				if hasBtn then return true end
+			end
+		end
+	end
+	local dlgLayer = canvas:FindFirstChild("Dialog")
+	if dlgLayer then
+		for _, c in ipairs(dlgLayer:GetChildren()) do
+			if c:IsA("GuiObject") and c.Visible and c.Name ~= "Dialogo" and c.Name ~= "AvisoSalvamento" and c.Name ~= "Avisos" then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function safeFireInput(key: string)
+	if isGameMenuOpen() then return end
+	if Mod.Input and Mod.Input.pressed then
+		pcall(function() Mod.Input.pressed:Fire(key) end)
+	end
 end
 
 function Quest.walkToTarget()
 	local G = Mod.Save and Mod.Save.G
-	if not G or G.inBattle then return false, "In battle / busy" end
+	if not G or G.inBattle or isGameMenuOpen() then return false, "In battle / menu open" end
 	local tgt, objText = Quest.resolveTarget()
 	if not tgt then return false, "No target: " .. tostring(objText) end
 
@@ -846,14 +1238,15 @@ function Quest.walkToTarget()
 		local dist = (destPos - hrp.Position).Magnitude
 		if dist <= 7 then
 			if not tgt.isNpc then
-				local w = findAdjacentWarp(tgt.map, tgt.x, tgt.y)
-				if w and Mod.Overworld and Mod.Overworld.load then
-					pcall(Mod.Overworld.load, w.to, tonumber(w.tx) or 5, tonumber(w.ty) or 5, w.dir or "up")
-					State.lastQuestTp = os.clock()
-					return true, "Entered portal → " .. tostring(w.to)
+				local w = findAdjacentWarp(tgt.map, tgt.x, tgt.y, G.flags)
+				if w and w.to ~= curMap then
+					if warpToMap(w.to, tonumber(w.tx) or 5, tonumber(w.ty) or 5, w.dir or "up") then
+						State.lastQuestTp = os.clock()
+						return true, "Entered portal → " .. tostring(w.to)
+					end
 				end
 			end
-			if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+			safeFireInput("A")
 			return true, string.format("Reached %s — interacting!", tostring(tgt.npc or tgt.map))
 		end
 		hum:MoveTo(destPos)
@@ -864,33 +1257,92 @@ end
 
 function Quest.teleportToTarget()
 	local G = Mod.Save and Mod.Save.G
-	if not G or G.inBattle or not Mod.Overworld or not Mod.Overworld.load then return false, "In battle / busy" end
+	if not G or G.inBattle or isGameMenuOpen() or not Mod.Overworld or not Mod.Overworld.load then return false, "In battle / menu open" end
 	local tgt, objText = Quest.resolveTarget()
 	if not tgt then return false, "No target: " .. tostring(objText) end
 
-	-- If target is a cave/door/portal warp tile (or 1 tile adjacent to one), step straight through it!
+	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
+
+	-- If target is a cave/door/portal warp tile (or within 2 tiles of one, e.g. U.A. stadium gate (29,2) -> exit (29,0)), step straight through it!
+	-- Guard against ping-ponging back into curMap: if w.to == curMap, fire handlers.warped(curMap) once to unlock chapter flags instead of reloading.
 	if not tgt.isNpc then
-		local w = findAdjacentWarp(tgt.map, tgt.x, tgt.y)
+		local w = findAdjacentWarp(tgt.map, tgt.x, tgt.y, G.flags)
 		if w then
-			local okW = pcall(Mod.Overworld.load, w.to, tonumber(w.tx) or 5, tonumber(w.ty) or 5, w.dir or "up")
-			if okW then
-				State.lastQuestTp = os.clock()
-				return true, string.format("Portal → %s (%d,%d)", tostring(w.to), tonumber(w.tx) or 5, tonumber(w.ty) or 5)
+			if w.to == curMap then
+				if State.lastWarpedFlagMap ~= curMap or (os.clock() - (State.lastWarpedFlagAt or 0)) > 6 then
+					State.lastWarpedFlagMap = curMap
+					State.lastWarpedFlagAt = os.clock()
+					State.lastQuestTp = os.clock()
+					if Mod.Overworld.handlers and type(Mod.Overworld.handlers.warped) == "function" then
+						task.spawn(function() pcall(Mod.Overworld.handlers.warped, curMap) end)
+					end
+					return true, "Synced arrival → " .. tostring(curMap)
+				end
+			else
+				-- If a gate-unlock trigger sits right on (tgt.x, tgt.y) (e.g. ua_portao_est), fire it once before warping through
+				local mdT = getMapEntry(tgt.map)
+				if curMap == tgt.map and mdT and type(mdT.triggers) == "table" and Mod.Overworld.handlers and type(Mod.Overworld.handlers.trigger) == "function" then
+					for _, tr in ipairs(mdT.triggers) do
+						if type(tr) == "table" and tr.id and tonumber(tr.x) == tgt.x and tonumber(tr.y) == tgt.y and string.sub(tostring(tr.id), 1, 3) ~= "tr:" then
+							pcall(Mod.Overworld.handlers.trigger, tr.id, tgt.x, tgt.y)
+							break
+						end
+					end
+				end
+				if warpToMap(w.to, tonumber(w.tx) or 5, tonumber(w.ty) or 5, w.dir or "up") then
+					State.lastQuestTp = os.clock()
+					return true, string.format("Portal → %s (%d,%d)", tostring(w.to), tonumber(w.tx) or 5, tonumber(w.ty) or 5)
+				end
 			end
 		end
 	end
 
 	-- If already on tgt.map and within 2 tiles of target, DO NOT reload the map! Just walk/interact to trigger onStep/NPC.
-	local curMap = (Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName) or (G.location and G.location.map)
 	local pl = Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.player
 	if curMap == tgt.map and pl and pl.x and pl.y then
 		local manDist = math.abs(tonumber(pl.x) - tgt.x) + math.abs(tonumber(pl.y) - tgt.y)
-		if manDist <= 2 then
+		if (tgt.isNpc and manDist == 1) or (not tgt.isNpc and manDist <= 2) then
 			State.lastQuestTp = os.clock()
 			if tgt.isNpc then
-				if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+				-- Face the NPC before pressing A so interaction always registers
+				local dx, dy = tgt.x - tonumber(pl.x), tgt.y - tonumber(pl.y)
+				local wantDir = pl.dir
+				if dx == 1 then wantDir = "right" elseif dx == -1 then wantDir = "left" elseif dy == 1 then wantDir = "down" elseif dy == -1 then wantDir = "up" end
+				if wantDir and pl.dir ~= wantDir then
+					pl.dir = wantDir
+					if Mod.Overworld.face then pcall(Mod.Overworld.face, pl, wantDir) end
+				end
+				safeFireInput("A")
 				return true, "Talking to " .. tostring(tgt.npc)
 			else
+				-- Fire nearest story trigger on this map (e.g. noah_conves at y=8 when target is (9,5), wadatsumi, etc.)
+				local md = getMapEntry(curMap)
+				local bestTr, bestD = nil, 1e9
+				if md and type(md.triggers) == "table" then
+					for _, tr in ipairs(md.triggers) do
+						if type(tr) == "table" and tr.id and tr.x and tr.y then
+							local isTrainerTr = string.sub(tostring(tr.id), 1, 3) == "tr:"
+							local d = math.abs(tonumber(tr.x) - tgt.x) + math.abs(tonumber(tr.y) - tgt.y)
+							if not isTrainerTr and d <= 12 and d < bestD then
+								bestD, bestTr = d, tr
+							end
+						end
+					end
+				end
+				if bestTr and Mod.Overworld.handlers and type(Mod.Overworld.handlers.trigger) == "function" then
+					local trKey = tostring(curMap) .. ":" .. tostring(bestTr.id)
+					if State.lastTriggerKey ~= trKey or (os.clock() - (State.lastTriggerAt or 0)) > 2.5 then
+						State.lastTriggerKey = trKey
+						State.lastTriggerAt = os.clock()
+						task.spawn(function()
+							pcall(Mod.Overworld.handlers.trigger, bestTr.id, tonumber(bestTr.x), tonumber(bestTr.y))
+						end)
+						return true, "Triggered " .. tostring(bestTr.id) .. " on " .. tostring(curMap)
+					end
+				end
+				if Mod.Overworld.handlers and type(Mod.Overworld.handlers.step) == "function" and Mod.Overworld.state and Mod.Overworld.state.map then
+					task.spawn(function() pcall(Mod.Overworld.handlers.step, Mod.Overworld.state.map) end)
+				end
 				local ch = LocalPlayer.Character
 				local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -907,21 +1359,43 @@ function Quest.teleportToTarget()
 	local px, py, dir = tgt.x, tgt.y, "up"
 	if tgt.isNpc then
 		local md = getMapEntry(tgt.map)
+		local function isWalkable(cx, cy)
+			if not md then return true end
+			local w, h = tonumber(md.w) or 999, tonumber(md.h) or 999
+			if cx < 0 or cy < 0 or cx >= w or cy >= h then return false end
+			if type(md.solid) == "string" then
+				local idx = cy * w + cx + 1
+				if string.sub(md.solid, idx, idx) == "1" then return false end
+			end
+			return true
+		end
+		local picked = false
 		for _, off in ipairs({ { 0, 1, "up" }, { 0, -1, "down" }, { -1, 0, "right" }, { 1, 0, "left" } }) do
 			local cx, cy = tgt.x + off[1], tgt.y + off[2]
-			if not md or (cx >= 0 and cy >= 0 and cx < (md.w or 999) and cy < (md.h or 999)) then
+			if isWalkable(cx, cy) then
 				px, py, dir = cx, cy, off[3]
+				picked = true
 				break
+			end
+		end
+		if not picked then
+			for _, off in ipairs({ { 0, 1, "up" }, { 0, -1, "down" }, { -1, 0, "right" }, { 1, 0, "left" } }) do
+				local cx, cy = tgt.x + off[1], tgt.y + off[2]
+				if not md or (cx >= 0 and cy >= 0 and cx < (md.w or 999) and cy < (md.h or 999)) then
+					px, py, dir = cx, cy, off[3]
+					break
+				end
 			end
 		end
 	end
 
-	local ok = pcall(Mod.Overworld.load, tgt.map, px, py, dir)
+	local ok = warpToMap(tgt.map, px, py, dir)
 	if ok then
 		State.lastQuestTp = os.clock()
 		task.delay(0.35, function()
+			if isGameMenuOpen() then return end
 			if tgt.isNpc then
-				if Mod.Input and Mod.Input.pressed then pcall(function() Mod.Input.pressed:Fire("A") end) end
+				safeFireInput("A")
 			else
 				-- Trigger onStep callbacks for tile/causeway/stealth quest triggers (e.g. Pacifista y >= 9)
 				local ch = LocalPlayer.Character
@@ -930,11 +1404,9 @@ function Quest.teleportToTarget()
 				if hrp and hum then
 					pcall(function() hum:MoveTo(hrp.Position + Vector3.new(0, 0, 5)) end)
 				end
-				if Mod.Input and Mod.Input.pressed then
-					pcall(function() Mod.Input.pressed:Fire("down") end)
-					task.wait(0.15)
-					pcall(function() Mod.Input.pressed:Fire("A") end)
-				end
+				safeFireInput("down")
+				task.wait(0.15)
+				safeFireInput("A")
 			end
 		end)
 		return true, string.format("TP → %s (%d,%d)", tgt.map, px, py)
@@ -942,24 +1414,223 @@ function Quest.teleportToTarget()
 	return false, "Warp failed"
 end
 
-function Quest.stepWildGrass()
-	local G = Mod.Save and Mod.Save.G
-	if not G or G.inBattle or not Mod.Overworld or not Mod.Overworld.state then return end
-	local st = Mod.Overworld.state
-	local m = st.map
-	if not m or not m.grass then return end
-	local w, h = m.w or 0, m.h or 0
-	for y = 0, h - 1 do
-		for x = 0, w - 1 do
-			local idx = y * w + x + 1
-			if string.sub(m.grass, idx, idx) == "1" then
-				pcall(Mod.Overworld.load, st.mapName, x, y, (math.random(1, 2) == 1) and "left" or "right")
-				if Mod.Input and Mod.Input.pressed then
-					pcall(function() Mod.Input.pressed:Fire((math.random(1, 2) == 1) and "left" or "right") end)
+-- ============================================================================
+-- ANIEMON FINDER & SPAWN LOCATOR (Scans MapData encounters, Raids & Bosses)
+-- ============================================================================
+local Finder = { index = nil }
+
+function Finder.buildIndex()
+	if Finder.index then return Finder.index end
+	local idx = {}
+	local function ensure(spId)
+		local k = tostring(spId):lower()
+		if not idx[k] then idx[k] = { id = tostring(spId), spawns = {} } end
+		return idx[k]
+	end
+
+	-- 1. Scan all MapData wild grass encounters (both default md.encounters AND zone-specific md.tables!)
+	if type(Mod.MapData) == "table" then
+		for mapId, md in pairs(Mod.MapData) do
+			if type(md) == "table" then
+				local hasGrass = (type(md.grass) == "string" and string.find(md.grass, "1", 1, true) ~= nil)
+				local function indexList(list, zoneKey)
+					if type(list) ~= "table" or #list == 0 then return end
+					local totalW = 0
+					for _, e in ipairs(list) do
+						if type(e) == "table" and e.species then totalW += (tonumber(e.w) or 1) end
+					end
+					if totalW <= 0 then totalW = 1 end
+					local perSp = {}
+					for _, e in ipairs(list) do
+						if type(e) == "table" and e.species then
+							local sk = tostring(e.species):lower()
+							local w = tonumber(e.w) or 1
+							local mn = tonumber(e.min) or 1
+							local mx = tonumber(e.max) or mn
+							if not perSp[sk] then
+								perSp[sk] = { id = tostring(e.species), w = w, min = mn, max = mx }
+							else
+								perSp[sk].w += w
+								perSp[sk].min = math.min(perSp[sk].min, mn)
+								perSp[sk].max = math.max(perSp[sk].max, mx)
+							end
+						end
+					end
+					for _, info in pairs(perSp) do
+						local entry = ensure(info.id)
+						local pct = (info.w / totalW) * 100
+						local dup = false
+						for _, ex in ipairs(entry.spawns) do
+							if ex.kind == "wild" and ex.map == tostring(mapId) and math.abs((ex.pct or 0) - pct) < 0.5 and ex.min == info.min then
+								dup = true break
+							end
+						end
+						if not dup then
+							table.insert(entry.spawns, {
+								kind = "wild",
+								map = tostring(mapId),
+								zone = zoneKey,
+								title = tostring(md.title or mapId) .. (zoneKey and (" [Zone " .. tostring(zoneKey) .. "]") or ""),
+								pct = pct,
+								min = info.min,
+								max = info.max,
+								hasGrass = hasGrass,
+							})
+						end
+					end
 				end
-				return
+				indexList(md.encounters, nil)
+				if type(md.tables) == "table" then
+					for zk, zlist in pairs(md.tables) do
+						indexList(zlist, tostring(zk))
+					end
+				end
 			end
 		end
+	end
+
+	-- 2. Scan Raids
+	if Mod.Raids and type(Mod.Raids.list) == "table" then
+		for rId, r in pairs(Mod.Raids.list) do
+			if type(r) == "table" then
+				local sp = r.species or r.boss or rId
+				local entry = ensure(sp)
+				table.insert(entry.spawns, { kind = "raid", map = tostring(rId), title = "Raid: " .. tostring(r.name or rId), pct = 100, min = tonumber(r.level) or 0, max = tonumber(r.level) or 0, hasGrass = false })
+			end
+		end
+	end
+
+	-- 3. Sort each species' spawns: wild grass highest % first, then other wild, then raid
+	for _, entry in pairs(idx) do
+		table.sort(entry.spawns, function(a, b)
+			if a.kind ~= b.kind then return a.kind == "wild" end
+			if a.hasGrass ~= b.hasGrass then return a.hasGrass end
+			return (a.pct or 0) > (b.pct or 0)
+		end)
+	end
+
+	Finder.index = idx
+	return idx
+end
+
+function Finder.lookup(query: string)
+	local q = string.gsub(tostring(query or ""), "^%s*(.-)%s*$", "%1"):lower()
+	if #q == 0 then return nil end
+	local idx = Finder.buildIndex()
+	local speciesTbl = (Mod.Data and Mod.Data.Species) or {}
+
+	local exact, matches = nil, {}
+	for spId, spData in pairs(speciesTbl) do
+		local idL = tostring(spId):lower()
+		local nameStr = tostring((type(spData) == "table" and spData.name) or spId)
+		local nameL = nameStr:lower()
+		if idL == q or nameL == q then
+			exact = { id = tostring(spId), name = nameStr, types = (type(spData) == "table" and spData.types) or {} }
+			break
+		elseif idL:find(q, 1, true) or nameL:find(q, 1, true) then
+			table.insert(matches, { id = tostring(spId), name = nameStr, types = (type(spData) == "table" and spData.types) or {} })
+		end
+	end
+
+	local chosen = exact
+	if not chosen and #matches > 0 then
+		table.sort(matches, function(a, b)
+			local aHas = idx[a.id:lower()] and #idx[a.id:lower()].spawns > 0
+			local bHas = idx[b.id:lower()] and #idx[b.id:lower()].spawns > 0
+			if aHas ~= bHas then return aHas end
+			return #a.name < #b.name
+		end)
+		chosen = matches[1]
+	end
+	if not chosen then return nil end
+
+	local entry = idx[chosen.id:lower()]
+	local spawns = (entry and entry.spawns) or {}
+	local others = {}
+	for i = 2, math.min(#matches, 5) do table.insert(others, matches[i].name) end
+	return { id = chosen.id, name = chosen.name, types = chosen.types, spawns = spawns, others = others }
+end
+
+function Finder.findGrassTile(mapName: string, zoneKey: string?)
+	local md = getMapEntry(mapName)
+	if not md then return 5, 5 end
+	if type(md.grass) == "string" then
+		local w, h = tonumber(md.w) or 0, tonumber(md.h) or 0
+		local fallbackX, fallbackY = nil, nil
+		for y = 0, h - 1 do
+			for x = 0, w - 1 do
+				local i = y * w + x + 1
+				if string.sub(md.grass, i, i) == "1" then
+					local isSolid = (type(md.solid) == "string" and string.sub(md.solid, i, i) == "1")
+					if not isSolid then
+						if not fallbackX then fallbackX, fallbackY = x, y end
+						if not zoneKey or (type(md.zones) == "string" and string.sub(md.zones, i, i) == zoneKey) then
+							return x, y
+						end
+					end
+				end
+			end
+		end
+		if fallbackX then return fallbackX, fallbackY end
+	end
+	if md.spawn and md.spawn.x and md.spawn.y then return tonumber(md.spawn.x), tonumber(md.spawn.y) end
+	return math.floor((tonumber(md.w) or 10) / 2), math.floor((tonumber(md.h) or 10) / 2)
+end
+
+function Finder.warpToBestSpawn(query: string)
+	local res = Finder.lookup(query)
+	if not res then return false, "Aniemon not found: " .. tostring(query) end
+	local bestWild = nil
+	for _, s in ipairs(res.spawns) do
+		if s.kind == "wild" then bestWild = s break end
+	end
+	if not bestWild then
+		if res.spawns[1] and res.spawns[1].kind == "raid" then
+			return false, res.name .. " is Raid-only (" .. res.spawns[1].title .. ")"
+		end
+		return false, res.name .. " has no wild grass spawn (Starter / Evo / Boss)"
+	end
+	local gx, gy = Finder.findGrassTile(bestWild.map, bestWild.zone)
+	if warpToMap(bestWild.map, gx, gy, "down") then
+		return true, string.format("Warped → %s (%.0f%% · Lv.%d-%d)", bestWild.title, bestWild.pct, bestWild.min, bestWild.max)
+	end
+	return false, "Warp failed to " .. tostring(bestWild.map)
+end
+
+function Quest.stepWildGrass(zoneKey: string?)
+	local G = Mod.Save and Mod.Save.G
+	if not G or G.inBattle or not Mod.Overworld or not Mod.Overworld.state then return end
+	if Mod.Overworld.isLocked and Mod.Overworld.isLocked() then return end
+	local st = Mod.Overworld.state
+	local m = st.map
+	local pl = st.player
+	if not m or not pl then return end
+
+	-- Check if we are already standing on a valid grass tile (matching zoneKey if specified)
+	local onGrass = false
+	if type(m.grass) == "string" then
+		local idx = (pl.y or 0) * (m.w or 0) + (pl.x or 0) + 1
+		if string.sub(m.grass, idx, idx) == "1" then
+			if not zoneKey or (type(m.zones) == "string" and string.sub(m.zones, idx, idx) == zoneKey) then
+				onGrass = true
+			end
+		end
+	end
+
+	-- Only reposition if not already on a valid grass tile (avoids map reload & rubberbanding!)
+	if not onGrass then
+		local gx, gy = Finder.findGrassTile(st.mapName, zoneKey)
+		if gx and gy then
+			pcall(Mod.Overworld.load, st.mapName, gx, gy, "down")
+			return
+		end
+	end
+
+	-- Directly trigger the game's real grass encounter handler (handles zone tables + BatalhaVerificada.wild!)
+	if Mod.Overworld.handlers and type(Mod.Overworld.handlers.grass) == "function" then
+		task.spawn(function()
+			pcall(Mod.Overworld.handlers.grass, m)
+		end)
 	end
 end
 
@@ -979,16 +1650,141 @@ local function useXpItemsOnSlot(slotIdx: number)
 	return used
 end
 
-local function raidStep()
-	if not Mod.RaidScreen or not Mod.RaidScreen.call then return end
+local notifyToast: ((string, Color3?) -> ())? = nil
+local COL_GREEN = Color3.fromRGB(34, 197, 94)
+local COL_AMBER = Color3.fromRGB(245, 158, 11)
+local COL_RED = Color3.fromRGB(239, 68, 68)
+local COL_CYAN = Color3.fromRGB(56, 189, 248)
+
+local function raidStep(manualTrigger: boolean?)
+	if not Mod.RaidScreen or not Mod.RaidScreen.call then
+		if manualTrigger and notifyToast then notifyToast("RaidScreen module not loaded", COL_RED) end
+		return
+	end
+	local G = Mod.Save and Mod.Save.G
+	if not G or type(G.party) ~= "table" or #G.party == 0 then
+		if manualTrigger and notifyToast then notifyToast("Party not loaded yet", COL_AMBER) end
+		return
+	end
+	-- Ensure RaidScreen event listener is active so AA_RaidEv ("begin") launches RaidBattle
+	if not Mod.RaidScreen._listening and type(Mod.RaidScreen.listen) == "function" then
+		pcall(Mod.RaidScreen.listen, G)
+	end
+
+	-- Pick highest-level living Aniemon in party (fallback to highest-level overall)
+	local bestSlot, bestMon, bestLv = 1, G.party[1], (G.party[1] and tonumber(G.party[1].level)) or 0
+	for i, m in ipairs(G.party) do
+		local lv = tonumber(m and m.level) or 0
+		if lv > bestLv then
+			bestSlot, bestMon, bestLv = i, m, lv
+		end
+	end
+
+	local raidObj = (Mod.Raids and type(Mod.Raids.get) == "function") and Mod.Raids.get(cfg.raidId) or nil
+	local raidName = (raidObj and raidObj.name) or tostring(cfg.raidId)
+	local diff = tostring(cfg.raidDiff or "easy")
+	if raidObj and raidObj.diffs and not raidObj.diffs[diff] then
+		diff = "easy"
+	end
+	local minLv = (raidObj and Mod.Raids and type(Mod.Raids.minLevel) == "function" and Mod.Raids.minLevel(raidObj, diff)) or 50
+
+	if bestLv < minLv then
+		local msg = string.format("Need Lv.%d+ for %s (%s) · Best: %s Lv.%d", minLv, raidName, diff, getMonName(bestMon), bestLv)
+		setHUD("AUTO RAID ⏸ Lv " .. minLv .. "+ Required", msg)
+		if manualTrigger or State.lastRaidErr ~= msg then
+			State.lastRaidErr = msg
+			if notifyToast then notifyToast(msg, COL_AMBER) end
+		end
+		return
+	end
+
+	-- Sync save when raid has a requireFlag or before starting so server sees current level/flags
+	if Mod.Save and type(Mod.Save.request) == "function" then
+		pcall(Mod.Save.request, G, true)
+	end
+
 	local st = Mod.RaidScreen.call("state")
-	if type(st) ~= "table" then return end
-	if not st.party and not st.inRaid then
-		Mod.RaidScreen.call("create", cfg.raidId, cfg.raidDiff)
-		task.wait(0.4)
-		Mod.RaidScreen.call("start")
-	elseif st.party and not st.started then
-		Mod.RaidScreen.call("start")
+	if type(st) ~= "table" or not st.ok then
+		local errMsg = (type(st) == "table" and st.err) or "Raid server didn't answer."
+		setHUD("AUTO RAID ⚠ " .. tostring(errMsg), "Retrying shortly...")
+		if manualTrigger or State.lastRaidErr ~= errMsg then
+			State.lastRaidErr = errMsg
+			if notifyToast then notifyToast("Raid: " .. tostring(errMsg), COL_RED) end
+		end
+		return
+	end
+	if st.enabled == false then
+		local errMsg = "Raids aren't enabled on this server right now."
+		setHUD("AUTO RAID ⏸ Disabled", errMsg)
+		if manualTrigger or State.lastRaidErr ~= errMsg then
+			State.lastRaidErr = errMsg
+			if notifyToast then notifyToast(errMsg, COL_AMBER) end
+		end
+		return
+	end
+
+	-- Easy mode: use "solo" directly (same action as RaidScreen's SOLO button!)
+	if diff ~= "hard" then
+		-- If stuck in a stale solo party, leave it first so "solo" starts cleanly
+		if st.party and Mod.RaidScreen.party and Mod.RaidScreen.party.members and #Mod.RaidScreen.party.members <= 1 then
+			pcall(Mod.RaidScreen.call, "leave")
+			task.wait(0.2)
+		end
+		local res = Mod.RaidScreen.call("solo", cfg.raidId, bestSlot, diff)
+		if type(res) == "table" and res.ok then
+			State.lastRaidErr = nil
+			setHUD("AUTO RAID ▶ " .. raidName .. " (Solo)", string.format("Entering %s with #%d %s Lv.%d...", diff, bestSlot, getMonName(bestMon), bestLv))
+			if manualTrigger and notifyToast then notifyToast("Starting " .. raidName .. " Solo Raid!", COL_GREEN) end
+		else
+			local errMsg = (type(res) == "table" and res.err) or "Couldn't start solo raid."
+			setHUD("AUTO RAID ⚠ " .. tostring(errMsg), string.format("%s (%s) · Slot #%d Lv.%d", raidName, diff, bestSlot, bestLv))
+			if manualTrigger or State.lastRaidErr ~= errMsg then
+				State.lastRaidErr = errMsg
+				if notifyToast then notifyToast("Raid: " .. tostring(errMsg), COL_AMBER) end
+			end
+		end
+		return
+	end
+
+	-- Hard mode: requires 4 players (create party, pick strongest mon, start when 4/4 ready)
+	local party = Mod.RaidScreen.party
+	if not st.party then
+		local cRes = Mod.RaidScreen.call("create", cfg.raidId, diff)
+		if type(cRes) == "table" and cRes.ok then
+			pcall(Mod.RaidScreen.call, "pick", bestSlot)
+			State.lastRaidErr = nil
+			setHUD("AUTO RAID (HARD) ▶ Party Created", "Waiting for 4 players (1/4) to join " .. raidName .. "...")
+			if manualTrigger and notifyToast then notifyToast("Created Hard Raid party (needs 4 players)", COL_CYAN) end
+		else
+			local errMsg = (type(cRes) == "table" and cRes.err) or "Couldn't create raid party."
+			setHUD("AUTO RAID ⚠ " .. tostring(errMsg), raidName .. " (Hard)")
+			if manualTrigger or State.lastRaidErr ~= errMsg then
+				State.lastRaidErr = errMsg
+				if notifyToast then notifyToast("Raid: " .. tostring(errMsg), COL_AMBER) end
+			end
+		end
+	else
+		local members = (party and party.members) or {}
+		local nMem = #members
+		local allReady = nMem >= 4
+		if allReady then
+			for _, m in ipairs(members) do
+				if not m.ready then allReady = false break end
+			end
+		end
+		if allReady then
+			local sRes = Mod.RaidScreen.call("start")
+			if type(sRes) == "table" and sRes.ok then
+				State.lastRaidErr = nil
+				setHUD("AUTO RAID (HARD) ▶ Starting!", raidName .. " · 4/4 Ready")
+			else
+				local errMsg = (type(sRes) == "table" and sRes.err) or "Couldn't start party raid."
+				setHUD("AUTO RAID ⚠ " .. tostring(errMsg), raidName .. " (Hard)")
+			end
+		else
+			setHUD("AUTO RAID (HARD) ⏸ Waiting (" .. nMem .. "/4)", "Hard raids require 4 ready players · Use Easy for Solo!")
+			if manualTrigger and notifyToast then notifyToast("Hard raid needs 4 players (" .. nMem .. "/4 in party). Switch to Easy for Solo!", COL_AMBER) end
+		end
 	end
 end
 
@@ -1048,9 +1844,25 @@ local function installHooks()
 					if ok and type(action) == "table" then
 						task.wait(math.max(0.03, tonumber(cfg.thinkDelay) or 0.12))
 						return action
+					elseif not ok then
+						warn("[X-HUB Aniemon] ChooseAction AI error: " .. tostring(action))
 					end
 				end
 				return State.orig.ChooseAction(self, playerMon, bag, ctx)
+			end
+		end
+		if not State.orig.moveMenu and Mod.BattleUI._moveMenu then
+			State.orig.moveMenu = Mod.BattleUI._moveMenu
+			Mod.BattleUI._moveMenu = function(self, mon, blocked)
+				if cfg.geniusAI and mon then
+					local foeMon = self and self.boxes and self.boxes.foe and self.boxes.foe.mon
+					local ok, best = pcall(AI.bestMoveFor, mon, foeMon, blocked)
+					if ok and best and best.slot then
+						task.wait(math.max(0.03, tonumber(cfg.thinkDelay) or 0.12))
+						return best.slot
+					end
+				end
+				return State.orig.moveMenu(self, mon, blocked)
 			end
 		end
 		if not State.orig.ChooseSwitch and Mod.BattleUI.ChooseSwitch then
@@ -1068,14 +1880,24 @@ local function installHooks()
 				return State.orig.ChooseSwitch(self, party, forced, currentIdx)
 			end
 		end
+		if not State.orig.AskYesNo and Mod.BattleUI.AskYesNo then
+			State.orig.AskYesNo = Mod.BattleUI.AskYesNo
+			Mod.BattleUI.AskYesNo = function(self, prompt, ...)
+				if cfg.geniusAI then
+					task.wait(0.05)
+					return false
+				end
+				return State.orig.AskYesNo(self, prompt, ...)
+			end
+		end
 		if not State.orig.LearnMove and Mod.BattleUI.LearnMove then
 			State.orig.LearnMove = Mod.BattleUI.LearnMove
-			Mod.BattleUI.LearnMove = function(self, mon, newMoveId)
-				if cfg.autoLearnBestMove then
+			Mod.BattleUI.LearnMove = function(self, mon, newMoveId, opts)
+				if cfg.autoLearnBestMove and not (opts and opts.relearn) then
 					local ok, slot = pcall(AI.pickMoveToForget, mon, newMoveId)
 					if ok then task.wait(0.1) return slot end
 				end
-				return State.orig.LearnMove(self, mon, newMoveId)
+				return State.orig.LearnMove(self, mon, newMoveId, opts)
 			end
 		end
 		if not State.orig.ChooseMoveToForget and Mod.BattleUI.ChooseMoveToForget then
@@ -1090,11 +1912,184 @@ local function installHooks()
 		end
 	end
 
+	if Mod.DuoBattleUI then
+		if type(Mod.DuoBattleUI.ChooseTarget) == "function" and not State.orig.duoChooseTarget then
+			State.orig.duoChooseTarget = Mod.DuoBattleUI.ChooseTarget
+			Mod.DuoBattleUI.ChooseTarget = function(self, side, slot, candidates, ...)
+				if cfg.geniusAI then
+					task.wait(math.max(0.03, tonumber(cfg.thinkDelay) or 0.12))
+					-- Pick first living candidate index (1..#candidates)
+					if type(candidates) == "table" and #candidates > 0 then
+						for i, c in ipairs(candidates) do
+							if c then return i end
+						end
+					end
+					return 1
+				end
+				return State.orig.duoChooseTarget(self, side, slot, candidates, ...)
+			end
+		end
+		if type(Mod.DuoBattleUI.AskYesNo) == "function" and not State.orig.duoAskYesNo then
+			State.orig.duoAskYesNo = Mod.DuoBattleUI.AskYesNo
+			Mod.DuoBattleUI.AskYesNo = function(self, prompt, ...)
+				if cfg.geniusAI then
+					task.wait(0.05)
+					return false
+				end
+				return State.orig.duoAskYesNo(self, prompt, ...)
+			end
+		end
+	end
+
+	-- Hook RaidUI's shared metatable method table (u62) so Genius AI fights instantly in Raid Battles
+	if Mod.RaidUI and type(Mod.RaidUI.new) == "function" then
+		local okR, rInst = pcall(Mod.RaidUI.new, {}, { mine = 1, slots = { {}, {}, {}, {} }, raid = {}, diff = {} })
+		local rMt = okR and type(rInst) == "table" and getmetatable(rInst)
+		local rIdx = rMt and type(rMt.__index) == "function" and debug and debug.getupvalue and select(2, pcall(debug.getupvalue, rMt.__index, 1))
+		if type(rIdx) == "table" then
+			State.raidUIMethods = rIdx
+			if type(rIdx.ChooseAction) == "function" and not State.orig.raidChooseAction then
+				State.orig.raidChooseAction = rIdx.ChooseAction
+				rIdx.ChooseAction = function(self, playerMon, bag, ctx)
+					if cfg.geniusAI and playerMon then
+						local bossMon, targetObj = nil, nil
+						local ds = self and self.ctx and self.ctx.duoState
+						pcall(function()
+							local foes = ds and ds.slots and ds.slots("foe")
+							bossMon = foes and foes[1] and foes[1].b and foes[1].b.mon
+						end)
+						local blocked = (type(ctx) == "table" and ctx.blocked) or nil
+						local ok, best = pcall(AI.bestMoveFor, playerMon, bossMon, blocked)
+						local slot = (ok and best and best.slot) or 1
+						pcall(function()
+							if ds and ds.targetOptions and self.spec and self.spec.mine then
+								local mySlot = ds.slots("player")[self.spec.mine]
+								local mv = playerMon.moves and playerMon.moves[slot]
+								local mData = mv and Mod.Data and Mod.Data.Moves and Mod.Data.Moves[mv.id]
+								if mySlot and mData then
+									local opts, defT = ds.targetOptions(mySlot, mData)
+									targetObj = defT or (opts and opts[1]) or nil
+								end
+							end
+						end)
+						self.lastMove = slot
+						setHUD("RAID AI ▶ " .. tostring((best and best.name) or ("Move #" .. slot)), bossMon and ("vs " .. getMonName(bossMon)) or "Raid Boss")
+						task.wait(math.max(0.05, tonumber(cfg.thinkDelay) or 0.12))
+						return { kind = "fight", slot = slot, target = targetObj }
+					end
+					return State.orig.raidChooseAction(self, playerMon, bag, ctx)
+				end
+			end
+			if type(rIdx.ChooseTarget) == "function" and not State.orig.raidChooseTarget then
+				State.orig.raidChooseTarget = rIdx.ChooseTarget
+				rIdx.ChooseTarget = function(self, candidates, ...)
+					if cfg.geniusAI then
+						task.wait(0.04)
+						if type(candidates) == "table" and candidates[1] ~= nil then
+							return candidates[1]
+						end
+						return { kind = "foe", side = "foe", slot = 1 }
+					end
+					return State.orig.raidChooseTarget(self, candidates, ...)
+				end
+			end
+			if type(rIdx.AskYesNo) == "function" and not State.orig.raidAskYesNo then
+				State.orig.raidAskYesNo = rIdx.AskYesNo
+				rIdx.AskYesNo = function(self, ...)
+					if cfg.geniusAI then task.wait(0.04) return false end
+					return State.orig.raidAskYesNo(self, ...)
+				end
+			end
+		end
+	end
+
+	if Mod.BattleMenus and type(Mod.BattleMenus.actions) == "function" and not State.orig.bmActions then
+		State.orig.bmActions = Mod.BattleMenus.actions
+		Mod.BattleMenus.actions = function(labels, defaultIdx, opts)
+			if cfg.geniusAI and type(labels) == "table" and labels[1] == "FIGHT" then
+				task.wait(math.max(0.03, tonumber(cfg.thinkDelay) or 0.12))
+				return 1
+			end
+			return State.orig.bmActions(labels, defaultIdx, opts)
+		end
+	end
+	if Mod.BattleMenus and type(Mod.BattleMenus.moves) == "function" and not State.orig.bmMoves then
+		State.orig.bmMoves = Mod.BattleMenus.moves
+		Mod.BattleMenus.moves = function(mon, blocked, foeTypes, lastMove, extra)
+			if cfg.geniusAI and mon then
+				local ok, best = pcall(AI.bestMoveFor, mon, nil, blocked)
+				if ok and best and best.slot then
+					task.wait(math.max(0.03, tonumber(cfg.thinkDelay) or 0.12))
+					return best.slot
+				end
+			end
+			return State.orig.bmMoves(mon, blocked, foeTypes, lastMove, extra)
+		end
+	end
+
+	-- Also hook BattlePanels.learnMove & Prancha.learnMove so direct calls (level-up, XP candy, evolution) never bypass Auto Learn
+	if Mod.BattlePanels and type(Mod.BattlePanels.learnMove) == "function" and not State.orig.bpLearnMove then
+		State.orig.bpLearnMove = Mod.BattlePanels.learnMove
+		Mod.BattlePanels.learnMove = function(ui, mon, newMoveId, opts)
+			if cfg.autoLearnBestMove and not (opts and opts.relearn) then
+				local ok, slot = pcall(AI.pickMoveToForget, mon, newMoveId)
+				if ok then task.wait(0.1) return slot end
+			end
+			return State.orig.bpLearnMove(ui, mon, newMoveId, opts)
+		end
+	end
+	if Mod.Prancha and type(Mod.Prancha.learnMove) == "function" and not State.orig.pranchaLearnMove then
+		State.orig.pranchaLearnMove = Mod.Prancha.learnMove
+		Mod.Prancha.learnMove = function(mon, newMoveId, opts)
+			if cfg.autoLearnBestMove and not (opts and opts.relearn) then
+				local ok, slot = pcall(AI.pickMoveToForget, mon, newMoveId)
+				if ok then task.wait(0.1) return slot end
+			end
+			return State.orig.pranchaLearnMove(mon, newMoveId, opts)
+		end
+	end
+
+	if Mod.Dialog and type(Mod.Dialog.yesNo) == "function" and not State.orig.dialogYesNo then
+		State.orig.dialogYesNo = Mod.Dialog.yesNo
+		Mod.Dialog.yesNo = function(prompt, ...)
+			local G = Mod.Save and Mod.Save.G
+			if G and G.inBattle and cfg.geniusAI then
+				task.wait(0.05)
+				return false
+			end
+			if cfg.autoQuest and G and not G.inBattle and not isGameMenuOpen() then
+				task.wait(0.08)
+				return true
+			end
+			return State.orig.dialogYesNo(prompt, ...)
+		end
+	end
+
 	if Mod.SkillAnim and type(Mod.SkillAnim.play) == "function" and not State.orig.skillPlay then
 		State.orig.skillPlay = Mod.SkillAnim.play
 		Mod.SkillAnim.play = function(...)
 			if cfg.fastBattle then return end
 			return State.orig.skillPlay(...)
+		end
+	end
+
+	-- Auto-skip RaidChest ("CONTINUE" / "EXTRA CHEST") screen when Auto Raid is ON (loot is already granted server-side!)
+	if Mod.RaidChest and type(Mod.RaidChest.run) == "function" and not State.orig.raidChestRun then
+		State.orig.raidChestRun = Mod.RaidChest.run
+		Mod.RaidChest.run = function(a1, a2, a3, ...)
+			if cfg.autoRaid then
+				if Mod.RaidScene and type(Mod.RaidScene.stopLoops) == "function" then
+					pcall(Mod.RaidScene.stopLoops, 0)
+				end
+				local dropTxt = "Raid reward claimed!"
+				if type(a2) == "table" and type(a2.drop) == "table" and a2.drop.item then
+					dropTxt = "Drop: " .. tostring(a2.drop.item) .. " x" .. tostring(a2.drop.qty or 1)
+				end
+				setHUD("AUTO RAID ▶ Chest Claimed!", dropTxt)
+				task.wait(0.15)
+				return
+			end
+			return State.orig.raidChestRun(a1, a2, a3, ...)
 		end
 	end
 
@@ -1126,10 +2121,41 @@ local function installHooks()
 	end
 
 	hookMiniMethod(Mod.CorteSelo, "jogar", "corteJogar", "Seal Cut (CorteSelo)")
+	hookMiniMethod(Mod.Canhao, "jogar", "canhaoJogar", "Kukaku Reishi Cannon")
 	hookMiniMethod(Mod.Minigames48, "tag", "m48Tag", "Hueco Mundo Tag")
 	hookMiniMethod(Mod.Minigames48, "surf", "m48Surf", "Dune Surf")
 	hookMiniMethod(Mod.Minigames48, "cura", "m48Cura", "Heal Minigame")
 	hookMiniMethod(Mod.Minigames49, "pilar", "m49Pilar", "Pillar Minigame", 1)
+
+	-- Soul Society Stealth (Furtividade), Sakura Petals (Petalas), and Dangai Cleaner (Limpador) immunity
+	if Mod.Furtividade and type(Mod.Furtividade.escondido) == "function" and not State.orig.furtEscondido then
+		State.orig.furtEscondido = Mod.Furtividade.escondido
+		Mod.Furtividade.escondido = function(self, ...)
+			if cfg.autoMinigames then return true end
+			return State.orig.furtEscondido(self, ...)
+		end
+	end
+	if Mod.Furtividade and type(Mod.Furtividade.pegarAgora) == "function" and not State.orig.furtPegar then
+		State.orig.furtPegar = Mod.Furtividade.pegarAgora
+		Mod.Furtividade.pegarAgora = function(self, ...)
+			if cfg.autoMinigames then return end
+			return State.orig.furtPegar(self, ...)
+		end
+	end
+	if Mod.Petalas and type(Mod.Petalas.abrigado) == "function" and not State.orig.petalasAbrigado then
+		State.orig.petalasAbrigado = Mod.Petalas.abrigado
+		Mod.Petalas.abrigado = function(self, ...)
+			if cfg.autoMinigames then return true end
+			return State.orig.petalasAbrigado(self, ...)
+		end
+	end
+	if Mod.Limpador and type(Mod.Limpador._pegar) == "function" and not State.orig.limpadorPegar then
+		State.orig.limpadorPegar = Mod.Limpador._pegar
+		Mod.Limpador._pegar = function(self, ...)
+			if cfg.autoMinigames then return end
+			return State.orig.limpadorPegar(self, ...)
+		end
+	end
 end
 
 local function restoreHooks()
@@ -1141,13 +2167,39 @@ local function restoreHooks()
 	end
 	if Mod.BattleUI then
 		if State.orig.ChooseAction then Mod.BattleUI.ChooseAction = State.orig.ChooseAction end
+		if State.orig.moveMenu then Mod.BattleUI._moveMenu = State.orig.moveMenu end
 		if State.orig.ChooseSwitch then Mod.BattleUI.ChooseSwitch = State.orig.ChooseSwitch end
+		if State.orig.AskYesNo then Mod.BattleUI.AskYesNo = State.orig.AskYesNo end
 		if State.orig.LearnMove then Mod.BattleUI.LearnMove = State.orig.LearnMove end
 		if State.orig.ChooseMoveToForget then Mod.BattleUI.ChooseMoveToForget = State.orig.ChooseMoveToForget end
 	end
+	if Mod.DuoBattleUI then
+		if State.orig.duoChooseTarget then Mod.DuoBattleUI.ChooseTarget = State.orig.duoChooseTarget end
+		if State.orig.duoAskYesNo then Mod.DuoBattleUI.AskYesNo = State.orig.duoAskYesNo end
+	end
+	if type(State.raidUIMethods) == "table" then
+		if State.orig.raidChooseAction then State.raidUIMethods.ChooseAction = State.orig.raidChooseAction end
+		if State.orig.raidChooseTarget then State.raidUIMethods.ChooseTarget = State.orig.raidChooseTarget end
+		if State.orig.raidAskYesNo then State.raidUIMethods.AskYesNo = State.orig.raidAskYesNo end
+	end
+	if Mod.BattleMenus then
+		if State.orig.bmActions then Mod.BattleMenus.actions = State.orig.bmActions end
+		if State.orig.bmMoves then Mod.BattleMenus.moves = State.orig.bmMoves end
+	end
+	if Mod.BattlePanels and State.orig.bpLearnMove then Mod.BattlePanels.learnMove = State.orig.bpLearnMove end
+	if Mod.Prancha and State.orig.pranchaLearnMove then Mod.Prancha.learnMove = State.orig.pranchaLearnMove end
+	if Mod.Dialog and State.orig.dialogYesNo then Mod.Dialog.yesNo = State.orig.dialogYesNo end
 	if Mod.SkillAnim and State.orig.skillPlay then Mod.SkillAnim.play = State.orig.skillPlay end
+	if Mod.RaidChest and State.orig.raidChestRun then Mod.RaidChest.run = State.orig.raidChestRun end
 	if Mod.ResinaMinigame and State.orig.resinaPlay then Mod.ResinaMinigame.play = State.orig.resinaPlay end
 	if Mod.CorteSelo and State.orig.corteJogar then Mod.CorteSelo.jogar = State.orig.corteJogar end
+	if Mod.Canhao and State.orig.canhaoJogar then Mod.Canhao.jogar = State.orig.canhaoJogar end
+	if Mod.Furtividade then
+		if State.orig.furtEscondido then Mod.Furtividade.escondido = State.orig.furtEscondido end
+		if State.orig.furtPegar then Mod.Furtividade.pegarAgora = State.orig.furtPegar end
+	end
+	if Mod.Petalas and State.orig.petalasAbrigado then Mod.Petalas.abrigado = State.orig.petalasAbrigado end
+	if Mod.Limpador and State.orig.limpadorPegar then Mod.Limpador._pegar = State.orig.limpadorPegar end
 	if Mod.Minigames48 then
 		if State.orig.m48Tag then Mod.Minigames48.tag = State.orig.m48Tag end
 		if State.orig.m48Surf then Mod.Minigames48.surf = State.orig.m48Surf end
@@ -1258,6 +2310,7 @@ local function toast(msg: string, col: Color3?)
 	mk("TextLabel", { Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = msg, TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
 	task.delay(2.4, function() if card.Parent then card:Destroy() end end)
 end
+notifyToast = toast
 
 -- Top-center Tactical HUD
 local hud = mk("Frame", { Size = UDim2.fromOffset(450, 52), Position = UDim2.new(0.5, -225, 0, 10), BackgroundColor3 = THEME.Bg, BackgroundTransparency = 0.08, Visible = cfg.tacticalHUD }, hubGui)
@@ -1534,24 +2587,109 @@ kit.button(tWild, "Teleport to Current Quest Target", "Warps directly to your ac
 	toast(msg, ok and THEME.Green or THEME.Amber)
 end)
 
-kit.section(tWild, "Wild Farm, Shiny & Alpha Hunter")
+kit.section(tWild, "Aniemon Finder & Auto-Hunter")
+local spawnCard = mk("Frame", { Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = THEME.Card, BorderSizePixel = 0, LayoutOrder = nextOrd() }, tWild)
+corner(spawnCard, 10); stroke(spawnCard, THEME.Border, 1)
+State.ui.spawnLbl = mk("TextLabel", { Size = UDim2.new(1, -24, 1, -10), Position = UDim2.fromOffset(12, 5), BackgroundTransparency = 1, Text = "Type an Aniemon name below to see where it spawns!", TextColor3 = THEME.Cyan, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, spawnCard)
+
+local function updateSpawnCard(query: string)
+	if not State.ui.spawnLbl then return end
+	local q = string.gsub(tostring(query or ""), "^%s*(.-)%s*$", "%1")
+	if #q == 0 then
+		State.ui.spawnLbl.TextColor3 = THEME.Muted
+		State.ui.spawnLbl.Text = "Type any Aniemon name below (e.g. gojo, luffy, noelle, kisame) to see all spawn maps & rates!"
+		return
+	end
+	local res = Finder.lookup(q)
+	if not res then
+		State.ui.spawnLbl.TextColor3 = THEME.Red
+		State.ui.spawnLbl.Text = "No Aniemon matching '" .. q .. "' found in Data.Species."
+		return
+	end
+	local typeStr = (#res.types > 0) and (" [" .. table.concat(res.types, "/") .. "]") or ""
+	local lines = { res.name .. typeStr .. " (" .. res.id .. ")" }
+	if #res.spawns == 0 then
+		State.ui.spawnLbl.TextColor3 = THEME.Amber
+		table.insert(lines, "No wild grass spawn (Starter / Evolution / Special Boss)")
+	else
+		State.ui.spawnLbl.TextColor3 = THEME.Green
+		for i = 1, math.min(#res.spawns, 3) do
+			local s = res.spawns[i]
+			if s.kind == "wild" then
+				table.insert(lines, string.format("%s %s (%s) · %.0f%% · Lv.%d-%d", i == 1 and "★" or "•", s.title, s.map, s.pct, s.min, s.max))
+			else
+				table.insert(lines, "• " .. s.title)
+			end
+		end
+	end
+	if #res.others > 0 and #lines < 4 then
+		table.insert(lines, "Also matched: " .. table.concat(res.others, ", "))
+	end
+	State.ui.spawnLbl.Text = table.concat(lines, "\n")
+end
+
+local targetTb = kit.input(tWild, "Target Aniemon Finder / Sniper", "Shows exact spawn maps & rates + auto-catches when found", "e.g. gojo, noelle, tsuyu, kisame", "targetSpecies", function(txt)
+	cfg.targetSpecies = txt
+	updateSpawnCard(txt)
+end)
+trackConn(targetTb:GetPropertyChangedSignal("Text"):Connect(function()
+	cfg.targetSpecies = targetTb.Text
+	updateSpawnCard(targetTb.Text)
+end))
+updateSpawnCard(cfg.targetSpecies)
+
+kit.button(tWild, "Warp to Selected Aniemon Spawn", "Teleports directly onto grass at the highest-% spawn map", "Warp to Mon", THEME.Green, function()
+	local ok, msg = Finder.warpToBestSpawn(cfg.targetSpecies)
+	toast(msg, ok and THEME.Green or THEME.Amber)
+end)
+kit.toggle(tWild, "Auto-Hunt Selected Aniemon", "Auto-warps to best spawn, farms grass, flees non-targets & catches target", "autoHuntTarget")
 kit.toggle(tWild, "Auto Wild Farm (Current Zone)", "Auto-steps on grass, fights with Genius AI & auto-heals", "autoWildFarm")
 kit.toggle(tWild, "Auto-Catch Shiny Aniemons", "Throws best orb + sends Webhook when Shiny spawns", "autoCatchShiny")
 kit.toggle(tWild, "Auto-Catch Alpha Aniemons", "Throws best orb + sends Webhook when Alpha spawns", "autoCatchAlpha")
 kit.toggle(tWild, "Shiny Hunt Auto-Flee", "Instantly flees non-Shiny / non-Alpha / non-target wilds", "shinyHuntFlee")
-kit.input(tWild, "Target Species Sniper", "Auto-catch matching Aniemon name (leave blank to disable)", "e.g. gojo, sukuna, luffy", "targetSpecies")
 kit.toggle(tWild, "Infinite Repel", "Disables random wild encounters while exploring", "infiniteRepel")
 
 -- 4. Raids & Bosses
 kit.section(tRaid, "Multiplayer Raids (AA_Raid)")
 local raidOpts = {}
 if Mod.Raids and type(Mod.Raids.list) == "table" then
-	for id, r in pairs(Mod.Raids.list) do table.insert(raidOpts, { t = tostring(r.name or id), v = id }) end
+	local order = { "ulquiorra", "dio", "itachi" }
+	local seen = {}
+	for _, id in ipairs(order) do
+		local r = Mod.Raids.list[id]
+		if r then
+			seen[id] = true
+			local ml = (type(Mod.Raids.minLevel) == "function" and Mod.Raids.minLevel(r, "easy")) or 50
+			table.insert(raidOpts, { t = tostring(r.name or id) .. " (" .. ml .. "+)", v = id })
+		end
+	end
+	for id, r in pairs(Mod.Raids.list) do
+		if not seen[id] and type(r) == "table" then
+			local ml = (type(Mod.Raids.minLevel) == "function" and Mod.Raids.minLevel(r, "easy")) or 50
+			table.insert(raidOpts, { t = tostring(r.name or id) .. " (" .. ml .. "+)", v = id })
+		end
+	end
 end
-if #raidOpts == 0 then raidOpts = { { t = "Ulquiorra", v = "ulquiorra" }, { t = "DIO", v = "dio" } } end
-kit.segmented(tRaid, "Raid Target", "Select which Raid boss to create/farm", raidOpts, "raidId")
-kit.segmented(tRaid, "Raid Difficulty", "Easy (1-4 players, AI fill) or Hard (4 players)", { { t = "Easy", v = "easy" }, { t = "Hard", v = "hard" } }, "raidDiff")
-kit.toggle(tRaid, "Auto Raid Farm", "Auto-creates/starts selected raid & fights with Genius AI", "autoRaid")
+if #raidOpts == 0 then raidOpts = { { t = "Ulquiorra (50+)", v = "ulquiorra" }, { t = "DIO (70+)", v = "dio" }, { t = "Itachi (75+)", v = "itachi" } } end
+kit.segmented(tRaid, "Raid Target", "Select which Raid boss to farm (min Aniemon level shown)", raidOpts, "raidId")
+kit.segmented(tRaid, "Raid Difficulty", "Easy (Solo + AI allies) or Hard (4 real players required)", { { t = "Easy (Solo)", v = "easy" }, { t = "Hard (4P)", v = "hard" } }, "raidDiff")
+kit.toggle(tRaid, "Auto Raid Farm", "Auto-starts Solo raid with your strongest Aniemon, fights & loops rewards", "autoRaid", function(on)
+	State.lastRaidErr = nil
+	if on then
+		State.lastRaidTick = 0
+		task.spawn(function() raidStep(true) end)
+	end
+end)
+kit.button(tRaid, "Start Raid Now", "Immediately starts selected raid (shows exact error if Lv too low)", "Start Raid", THEME.Green, function()
+	task.spawn(function() raidStep(true) end)
+end)
+kit.button(tRaid, "Open Raid Machine Anywhere", "Opens the official Raid Machine UI without walking to Hub", "Open Machine", THEME.Accent, function()
+	if Mod.RaidScreen and type(Mod.RaidScreen.machine) == "function" and Mod.Save and Mod.Save.G then
+		task.spawn(function() pcall(Mod.RaidScreen.machine, Mod.Save.G) end)
+	else
+		toast("RaidScreen not available", THEME.Red)
+	end
+end)
 kit.button(tRaid, "Check Live Raid Pity", "Fetches your current raid drop pity from AA_Raid", "Check Pity", THEME.Cyan, function()
 	if Mod.RaidScreen and Mod.RaidScreen.call then
 		local res = Mod.RaidScreen.call("pity", cfg.raidId)
@@ -1619,12 +2757,109 @@ kit.button(tWorld, "Teleport to Selected Map", "Warps to spawn/center of the map
 		local md = getMapEntry(cfg.tpMap)
 		local sx = (md and md.spawn and md.spawn.x) or (md and math.floor((md.w or 10) / 2)) or 5
 		local sy = (md and md.spawn and md.spawn.y) or (md and math.floor((md.h or 10) / 2)) or 5
-		pcall(Mod.Overworld.load, cfg.tpMap, sx, sy, "down")
+		warpToMap(cfg.tpMap, sx, sy, "down")
 		toast("Warped → " .. cfg.tpMap, THEME.Green)
 	end
 end)
 
+kit.section(tWorld, "World Chests & Item Pickups")
+kit.button(tWorld, "Auto Collect All Chests & Pickups", "Remotely opens all uncollected world chests & ground items, then cloud-saves", "Collect All", THEME.Green, function(btnRef)
+	if State.collectingChests then
+		State.collectingChests = false
+		btnRef.Text = "Collect All"
+		toast("Stopped chest collector", THEME.Amber)
+		return
+	end
+	local G = Mod.Save and Mod.Save.G
+	if not G or type(Mod.MapData) ~= "table" or not Mod.Overworld or not Mod.Overworld.handlers or type(Mod.Overworld.handlers.sign) ~= "function" then
+		toast("Game data not ready yet", THEME.Red)
+		return
+	end
+	if G.inBattle then
+		toast("Finish your current battle first!", THEME.Amber)
+		return
+	end
+
+	-- Gather all unique uncollected chest/item pickup signs across every map
+	local skipIds = { arm_cofre_final = true, arm_cofre_parede = true }
+	local seen = {}
+	local queue = {}
+	local flags = G.flags or {}
+	for mapId, md in pairs(Mod.MapData) do
+		if type(md) == "table" and type(md.signs) == "table" then
+			for _, s in ipairs(md.signs) do
+				local id = tostring(s.id or "")
+				local idL = string.lower(id)
+				if id ~= "" and not seen[id] and not skipIds[id] then
+					if string.find(idL, "bau", 1, true) or string.find(idL, "item_", 1, true) or string.find(idL, "chest", 1, true) or string.find(idL, "cofre", 1, true) then
+						seen[id] = true
+						if not flags["got_" .. id] and not flags["presente_" .. id] and not flags[id] then
+							table.insert(queue, { map = tostring(mapId), sign = s, id = id })
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(queue, function(a, b) return a.id < b.id end)
+
+	if #queue == 0 then
+		toast("All world chests already collected!", THEME.Cyan)
+		return
+	end
+
+	State.collectingChests = true
+	btnRef.Text = "Stop (" .. #queue .. ")"
+	toast("Collecting " .. #queue .. " uncollected chests...", THEME.Green)
+
+	task.spawn(function()
+		local opened = 0
+		local prevSpeed = Mod.Dialog and Mod.Dialog.speed
+		if Mod.Dialog then Mod.Dialog.speed = 9999 end
+
+		for i, item in ipairs(queue) do
+			if not State.collectingChests or not State.alive or G.inBattle then break end
+			local f = G.flags or {}
+			if not f["got_" .. item.id] and not f["presente_" .. item.id] then
+				setHUD(string.format("AUTO CHESTS ▶ %d / %d", i, #queue), "Opening " .. item.id .. " (" .. item.map .. ")...")
+				local done = false
+				task.spawn(function()
+					pcall(Mod.Overworld.handlers.sign, item.sign)
+					done = true
+				end)
+				local t0 = os.clock()
+				while not done and (os.clock() - t0) < 1.6 and State.collectingChests and State.alive do
+					pcall(function() if Mod.Input and Mod.Input.pressed then Mod.Input.pressed:Fire("A") end end)
+					task.wait(0.08)
+				end
+				if f["got_" .. item.id] or f["presente_" .. item.id] then
+					opened += 1
+				end
+				-- Clear any lingering dialog/lock between chests
+				if Mod.Overworld and Mod.Overworld.state and (tonumber(Mod.Overworld.state.lock) or 0) > 0 and not G.inBattle then
+					Mod.Overworld.state.lock = 0
+				end
+				task.wait(0.04)
+			end
+		end
+
+		if Mod.Dialog and prevSpeed then Mod.Dialog.speed = prevSpeed end
+		if Mod.Save and Mod.Save.request then pcall(Mod.Save.request, G, true) end
+		State.collectingChests = false
+		if btnRef and btnRef.Parent then btnRef.Text = "Collect All" end
+		setHUD("AUTO CHESTS ▶ Done!", "Collected " .. opened .. " chest(s) & saved!")
+		toast("Collected " .. opened .. " chest(s) & Cloud Saved!", THEME.Green)
+	end)
+end)
+
 kit.section(tWorld, "Movement & Utility")
+kit.button(tWorld, "Unstick / Unlock Movement", "Clears stuck Overworld lock if you get rubberbanded after a cutscene", "Unstick", THEME.Amber, function()
+	if Mod.Overworld and Mod.Overworld.state then
+		Mod.Overworld.state.lock = 0
+		Mod.Overworld.state.moving = false
+		toast("Movement unlocked!", THEME.Green)
+	end
+end)
 kit.segmented(tWorld, "WalkSpeed", "Boost character running speed", {
 	{ t = "16", v = 16 }, { t = "26", v = 26 }, { t = "40", v = 40 }, { t = "56", v = 56 },
 }, "walkSpeed")
@@ -1659,9 +2894,19 @@ end))
 task.spawn(function()
 	while State.alive and (_G :: any).__xhub_aniemon_run_id == MY_RUN_ID do
 		pcall(function()
+			if State.hudDirty then
+				State.hudDirty = false
+				if State.ui.hudTitle and State.hudTitle then State.ui.hudTitle.Text = State.hudTitle end
+				if State.ui.hudSub and State.hudDetail then State.ui.hudSub.Text = State.hudDetail end
+			end
+			if cfg.autoLearnBestMove then autoResolveOpenLearnMoveUI() end
 			local G = Mod.Save and Mod.Save.G
 			if G then
-				local inB = (G.inBattle == true)
+				local aaGui0 = PlayerGui:FindFirstChild("AventuraAnime")
+				local canvas0 = aaGui0 and aaGui0:FindFirstChild("Canvas")
+				local battleLayer0 = canvas0 and canvas0:FindFirstChild("Battle")
+				local inRaidHud = battleLayer0 and battleLayer0:FindFirstChild("RaidHUD") ~= nil
+				local inB = (G.inBattle == true) or inRaidHud
 				if State.lastBattle and not inB then
 					if cfg.autoHealAfterBattle then fullHealParty() end
 					if cfg.autoCloudSave and Mod.Save and Mod.Save.request then
@@ -1678,27 +2923,297 @@ task.spawn(function()
 					end
 				end
 
-				if cfg.infiniteRepel then G.repel = { steps = 999, item = "repel_max" } end
+				if cfg.infiniteRepel and not cfg.autoHuntTarget and not cfg.autoWildFarm then G.repel = { steps = 999, item = "repel_max" } end
+				if (cfg.autoHuntTarget or cfg.autoWildFarm) and G.repel then G.repel = nil end
 				if (cfg.fastBattle or cfg.geniusAI or cfg.autoSkipDialog or cfg.autoQuest) and Mod.Dialog then
 					Mod.Dialog.speed = 9999
 				end
 
-				-- Auto-advance battle & story dialogs so Genius AI / Auto Quest never stalls on text boxes
-				if (cfg.geniusAI and inB) or ((cfg.autoSkipDialog or cfg.autoQuest) and not inB) then
-					if Mod.Input and Mod.Input.pressed then
-						pcall(function() Mod.Input.pressed:Fire("A") end)
+				-- Auto-advance battle & story dialogs ONLY when an actual dialog box is visible AND no Menu / Battle choice UI is open
+				local aaGui = PlayerGui:FindFirstChild("AventuraAnime")
+				local canvasLayer = aaGui and aaGui:FindFirstChild("Canvas")
+				local dlgLayer = canvasLayer and canvasLayer:FindFirstChild("Dialog")
+				local menuOpen = isGameMenuOpen()
+				local golpesOpen = dlgLayer and dlgLayer:FindFirstChild("Golpes")
+				local acoesOpen = dlgLayer and dlgLayer:FindFirstChild("Acoes")
+				local alvosOpen = dlgLayer and dlgLayer:FindFirstChild("Alvos")
+				local escolhaOpen = dlgLayer and dlgLayer:FindFirstChild("Escolha")
+				local raidPremioOpen = dlgLayer and dlgLayer:FindFirstChild("RaidPremio")
+				local dialogoFrame = dlgLayer and dlgLayer:FindFirstChild("Dialogo")
+				local dialogoVisible = false
+				if dialogoFrame and dialogoFrame:IsA("GuiObject") and dialogoFrame.Visible then
+					for _, dc in ipairs(dialogoFrame:GetChildren()) do
+						if dc:IsA("GuiObject") and dc.Visible then dialogoVisible = true break end
 					end
 				end
 
+				-- Auto-complete already-open Canhao44 (Kukaku Reishi Cannon) minigame when Auto Minigames is ON
+				local canhaoOpen = canvasLayer and canvasLayer:FindFirstChild("Menu") and canvasLayer.Menu:FindFirstChild("Canhao44")
+				if canhaoOpen and cfg.autoMinigames then
+					for _, d in ipairs(canhaoOpen:GetDescendants()) do
+						if d:IsA("ImageButton") and d.Name == "Reishi" and d.Active then
+							fireBtnActivated(d)
+						end
+					end
+				end
+
+				-- Fallback: if Escolha ("Switch Animon? YES / NO") is already open in battle while Genius AI is ON, click NO (bottom button)
+				if inB and cfg.geniusAI and escolhaOpen then
+					local eBtns = {}
+					for _, d in ipairs(escolhaOpen:GetDescendants()) do
+						if d:IsA("TextButton") and d.Visible then
+							table.insert(eBtns, d)
+						end
+					end
+					table.sort(eBtns, function(a, b) return a.AbsolutePosition.Y < b.AbsolutePosition.Y end)
+					if eBtns[2] then
+						fireBtnActivated(eBtns[2])
+					elseif eBtns[1] then
+						fireBtnActivated(eBtns[1])
+					else
+						pcall(function() if Mod.Input and Mod.Input.pressed then Mod.Input.pressed:Fire("B") end end)
+					end
+				end
+
+				-- Auto-dismiss Raid Reward / Fail screen & RaidBau chest screen so Auto Raid loops seamlessly
+				if raidPremioOpen and (cfg.autoRaid or cfg.autoSkipDialog) then
+					local okBtn = nil
+					for _, d in ipairs(raidPremioOpen:GetDescendants()) do
+						if d:IsA("TextButton") and d.Visible then okBtn = d break end
+					end
+					if okBtn then
+						fireBtnActivated(okBtn)
+					else
+						pcall(function() if Mod.Input and Mod.Input.pressed then Mod.Input.pressed:Fire("A") end end)
+					end
+				end
+				local raidBauOpen = (dlgLayer and dlgLayer:FindFirstChild("RaidBau")) or (battleLayer0 and battleLayer0:FindFirstChild("RaidBau"))
+				if raidBauOpen and cfg.autoRaid then
+					-- Only click CONTINUE (never EXTRA CHEST!)
+					local contBtns = {}
+					for _, d in ipairs(raidBauOpen:GetDescendants()) do
+						if d:IsA("TextButton") and d.Visible then
+							local isExtra = false
+							local p = d.Parent
+							if p then
+								for _, sib in ipairs(p:GetDescendants()) do
+									if sib:IsA("TextLabel") and string.find(string.upper(sib.Text), "EXTRA", 1, true) then
+										isExtra = true break
+									end
+								end
+							end
+							if not isExtra then table.insert(contBtns, d) end
+						end
+					end
+					-- If 2 buttons remain (pixel-text labels have empty .Text), CONTINUE is the left/primary or first non-extra; pressing A advances CONTINUE safely
+					if #contBtns == 1 then
+						fireBtnActivated(contBtns[1])
+					else
+						pcall(function() if Mod.Input and Mod.Input.pressed then Mod.Input.pressed:Fire("A") end end)
+					end
+				end
+
+				-- Fallback: if Alvos (2v2 Duo target select) is already open while Genius AI is ON, click the first target button
+				if cfg.geniusAI and alvosOpen then
+					local tBtns = {}
+					for _, d in ipairs(alvosOpen:GetDescendants()) do
+						if (d:IsA("TextButton") or d:IsA("ImageButton")) and d.Visible then
+							table.insert(tBtns, d)
+						end
+					end
+					if tBtns[1] then
+						fireBtnActivated(tBtns[1])
+					else
+						pcall(function() if Mod.Input and Mod.Input.pressed then Mod.Input.pressed:Fire("A") end end)
+					end
+				-- Fallback: if Acoes (FIGHT/BAG/TEAM/RUN) is already open while Genius AI is ON, click FIGHT
+				elseif cfg.geniusAI and acoesOpen then
+					local aBtns = {}
+					for _, d in ipairs(acoesOpen:GetDescendants()) do
+						if d:IsA("TextButton") and d.Name == "Botao" then
+							table.insert(aBtns, d)
+						end
+					end
+					table.sort(aBtns, function(a, b)
+						if math.abs(a.AbsolutePosition.Y - b.AbsolutePosition.Y) > 20 then
+							return a.AbsolutePosition.Y < b.AbsolutePosition.Y
+						end
+						return a.AbsolutePosition.X < b.AbsolutePosition.X
+					end)
+					if aBtns[1] then fireBtnActivated(aBtns[1]) end
+				-- Fallback: if Golpes is already open while Genius AI is ON, click the best usable move (pp > 0) immediately
+				elseif cfg.geniusAI and golpesOpen and G.party and G.party[1] then
+					local activeMon = nil
+					for _, pm in ipairs(G.party) do
+						if pm and (tonumber(pm.hp) or 0) > 0 then activeMon = pm break end
+					end
+					if activeMon then
+						local okB, best = pcall(AI.bestMoveFor, activeMon, nil, nil)
+						local targetSlot = (okB and best and best.slot) or nil
+						if targetSlot then
+							local mBtns = {}
+							for _, d in ipairs(golpesOpen:GetDescendants()) do
+								if d:IsA("TextButton") and d.Name == "Botao" and d.AbsoluteSize.X > 120 then
+									table.insert(mBtns, d)
+								end
+							end
+							table.sort(mBtns, function(a, b)
+								if math.abs(a.AbsolutePosition.Y - b.AbsolutePosition.Y) > 20 then
+									return a.AbsolutePosition.Y < b.AbsolutePosition.Y
+								end
+								return a.AbsolutePosition.X < b.AbsolutePosition.X
+							end)
+							if mBtns[targetSlot] then
+								fireBtnActivated(mBtns[targetSlot])
+							end
+						end
+					end
+				elseif not menuOpen and dialogoVisible and ((cfg.geniusAI and inB) or ((cfg.autoSkipDialog or cfg.autoQuest) and not inB)) then
+					safeFireInput("A")
+				end
+
 				if cfg.autoQuest and not inB then
-					if cfg.questMode == "Walk" then
+					-- Sports Festival Cavalry Battle real-time arena minigame: auto-chase & tag rival teams in Entidades3D!
+					local cavHud = canvasLayer and canvasLayer:FindFirstChild("Menu") and canvasLayer.Menu:FindFirstChild("A3Cavalaria")
+					local curMapNow = Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName
+					if cavHud and curMapNow == "estadio_arena" and G.flags and not G.flags.a3_cavalaria and not isGameMenuOpen() then
+						local ch = LocalPlayer.Character
+						local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+						local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+						local ent = workspace:FindFirstChild("Entidades3D", true)
+						if hrp and hum and ent then
+							local bestHrp, bestDist = nil, 1e9
+							for _, m in ipairs(ent:GetChildren()) do
+								if m:IsA("Model") and m.Name ~= "A3PE_Momo" and string.sub(m.Name, 1, 2) == "A3" then
+									local rHrp = m:FindFirstChild("HumanoidRootPart")
+									if rHrp then
+										local d = (rHrp.Position - hrp.Position).Magnitude
+										if d < bestDist then bestDist, bestHrp = d, rHrp end
+									end
+								end
+							end
+							if bestHrp then
+								pcall(function() hum:MoveTo(bestHrp.Position) end)
+								if bestDist <= 10 then safeFireInput("A") end
+								setHUD("AUTO CAVALRY ▶ Chasing " .. bestHrp.Parent.Name, string.format("Dist %.0f studs · Stealing headbands!", bestDist))
+							end
+						end
+					elseif G.flags and G.flags.a4_portao and not G.flags.a4_laco and (curMapNow == "escola_corredor" or curMapNow == "escola_hall") and not isGameMenuOpen() then
+						-- Karakura High Exit-8 Loop Puzzle: complete loop flag cleanly & warp straight to Hollow boss in escola_sala!
+						if (os.clock() - State.lastQuestTp) >= 2.0 then
+							State.lastQuestTp = os.clock()
+							if Mod.Overworld and Mod.Overworld.state and (tonumber(Mod.Overworld.state.lock) or 0) > 0 then
+								Mod.Overworld.state.lock = 0
+							end
+							G.flags.a4_laco_n = 3
+							G.flags.a4_laco = true
+							if Mod.ObjectiveHUD and Mod.ObjectiveHUD.refresh then pcall(Mod.ObjectiveHUD.refresh, G) end
+							if Mod.Save and Mod.Save.request then pcall(Mod.Save.request, G) end
+							setHUD("AUTO QUEST ▶ Karakura Loop Cleared!", "Warping to Classroom (escola_sala) → Hollow boss...")
+							warpToMap("escola_sala", 6, 9, "up")
+						end
+					elseif Mod.Arco43 and Mod.Arco43.atual and Mod.Arco43.atual.sis and Mod.Arco43.atual.sis.alma and not isGameMenuOpen() then
+						-- Arc 4.3 Soul Form (FormaAlma) auto-switch for "Leave your body" (Tessai's bell) & "In your body" (ofuda tag)
+						local alma = Mod.Arco43.atual.sis.alma
+						local objNow = tostring((Mod.ObjectiveHUD and Mod.ObjectiveHUD.current and Mod.ObjectiveHUD.current(G)) or "")
+						local objLow = string.lower(objNow)
+						local inSoul = (type(alma.ehAlma) == "function") and (alma:ehAlma() == true) or (alma.alma == true)
+						local needSoul = (string.find(objLow, "leave your body", 1, true) ~= nil) or (string.find(objLow, "saia do corpo", 1, true) ~= nil)
+						local needBody = (string.find(objLow, "in your body", 1, true) ~= nil) or (string.find(objLow, "no seu corpo", 1, true) ~= nil)
+						if needSoul and not inSoul and (os.clock() - State.lastQuestTp) >= 1.5 then
+							State.lastQuestTp = os.clock()
+							setHUD("AUTO QUEST ▶ Entering Soul Form", "Leaving body to ring Tessai's bell...")
+							task.spawn(function() pcall(alma.sair, alma) end)
+						elseif needSoul and inSoul and curMapNow == "campo_treino" and (os.clock() - State.lastQuestTp) >= 1.5 then
+							-- Ring Tessai's bell directly while in Soul Form (calling warpToMap would fire aoTrocarMapa and cancel Soul Form!)
+							State.lastQuestTp = os.clock()
+							setHUD("AUTO QUEST ▶ Ringing Tessai's Bell", "Soul Form active · Triggering bell...")
+							if Mod.Overworld and Mod.Overworld.handlers and type(Mod.Overworld.handlers.sign) == "function" then
+								task.spawn(function() pcall(Mod.Overworld.handlers.sign, { id = "sino_tessai", x = 36, y = 5, text = "" }) end)
+							else
+								safeFireInput("A")
+							end
+						elseif needBody and inSoul and (os.clock() - State.lastQuestTp) >= 1.5 then
+							State.lastQuestTp = os.clock()
+							setHUD("AUTO QUEST ▶ Returning to Body", "Returning to body for physical interaction...")
+							task.spawn(function() pcall(alma.voltar, alma, true) end)
+						elseif cfg.questMode == "Walk" then
+							local okW, msg = Quest.walkToTarget()
+							if okW then setHUD("AUTO QUEST (WALK) ▶ " .. msg, "Moving to quest objective...") end
+						elseif (curMapNow == "esgoto_seireitei" or curMapNow == "jardim_4div") and G.flags and G.flags.a4_hanataro and not G.flags.a4_esgoto and (os.clock() - State.lastQuestTp) >= 2.0 then
+							-- Seireitei Sewers north-district exit: mark a4_esgoto at (27,2) and warp to north Seireitei (avoids jardim_4div <-> esgoto ping-pong)
+							State.lastQuestTp = os.clock()
+							G.flags.a4_esgoto = true
+							if Mod.ObjectiveHUD and Mod.ObjectiveHUD.refresh then pcall(Mod.ObjectiveHUD.refresh, G) end
+							if Mod.Save and Mod.Save.request then pcall(Mod.Save.request, G) end
+							setHUD("AUTO QUEST ▶ Sewers Cleared!", "Warping to North Seireitei...")
+							warpToMap("seireitei", 50, 15, "up")
+						elseif (curMapNow == "torre_salao" or curMapNow == "torre_sala3" or curMapNow == "torre_sala4") and G.flags and G.flags.a4_torre and not G.flags.insignia_sakura and (os.clock() - State.lastQuestTp) >= 2.2 then
+							-- Arc 4.6 Tower: defeat Byakuya's 4 required officers before challenging Byakuya for the Flower Badge!
+							G.flags.a4_petalas1 = true
+							G.flags.a4_petalas2 = true
+							local officers = {
+								{ id = "tr_t6_guarda3", map = "torre_sala3", x = 2, y = 25 },
+								{ id = "tr_t6_guarda4", map = "torre_sala3", x = 12, y = 13 },
+								{ id = "tr_t6_guarda5", map = "torre_sala4", x = 2, y = 21 },
+								{ id = "tr_t6_guarda6", map = "torre_sala4", x = 12, y = 9 },
+							}
+							local nextOf = nil
+							for _, o in ipairs(officers) do
+								if not G.flags["tr_" .. o.id] then nextOf = o break end
+							end
+							if nextOf then
+								State.lastQuestTp = os.clock()
+								setHUD("AUTO QUEST ▶ Fighting " .. nextOf.id, "Clearing Byakuya's officers for Flower Badge...")
+								warpToMap(nextOf.map, nextOf.x, nextOf.y, "up")
+								task.delay(0.35, function()
+									if Mod.Overworld and Mod.Overworld.handlers and type(Mod.Overworld.handlers.trigger) == "function" then
+										pcall(Mod.Overworld.handlers.trigger, { id = "tr:" .. nextOf.id, x = nextOf.x, y = nextOf.y })
+									end
+								end)
+							elseif (os.clock() - State.lastQuestTp) >= 3.0 then
+								local okTp, msg = Quest.teleportToTarget()
+								if okTp then setHUD("AUTO QUEST (TP) ▶ " .. msg, "Challenging Captain Byakuya!") end
+							end
+						elseif (os.clock() - State.lastQuestTp) >= 3.0 then
+							local okTp, msg = Quest.teleportToTarget()
+							if okTp then setHUD("AUTO QUEST (TP) ▶ " .. msg, "Talking / advancing quest...") end
+						end
+					elseif cfg.questMode == "Walk" then
 						local okW, msg = Quest.walkToTarget()
 						if okW then setHUD("AUTO QUEST (WALK) ▶ " .. msg, "Moving to quest objective...") end
 					elseif (os.clock() - State.lastQuestTp) >= 3.0 then
 						local okTp, msg = Quest.teleportToTarget()
 						if okTp then setHUD("AUTO QUEST (TP) ▶ " .. msg, "Talking / advancing quest...") end
 					end
-				elseif cfg.autoWildFarm and not inB and (os.clock() - State.lastWildStep) >= 1.2 then
+				elseif cfg.autoHuntTarget and not inB and not isGameMenuOpen() then
+					local q = string.gsub(tostring(cfg.targetSpecies or ""), "^%s*(.-)%s*$", "%1")
+					if #q > 0 then
+						local res = Finder.lookup(q)
+						local curMapNow = Mod.Overworld and Mod.Overworld.state and Mod.Overworld.state.mapName
+						local onSpawnMap = false
+						local bestWild = nil
+						if res then
+							for _, s in ipairs(res.spawns) do
+								if s.kind == "wild" then
+									if not bestWild then bestWild = s end
+									if s.map == curMapNow then onSpawnMap = true break end
+								end
+							end
+						end
+						if bestWild and not onSpawnMap and (os.clock() - State.lastQuestTp) >= 1.8 then
+							local gx, gy = Finder.findGrassTile(bestWild.map, bestWild.zone)
+							if warpToMap(bestWild.map, gx, gy, "down") then
+								State.lastQuestTp = os.clock()
+								setHUD("AUTO HUNT ▶ " .. res.name, string.format("Warped → %s (%.0f%%)", bestWild.title, bestWild.pct))
+							end
+						elseif onSpawnMap and (os.clock() - State.lastWildStep) >= 0.65 then
+							State.lastWildStep = os.clock()
+							Quest.stepWildGrass(bestWild and bestWild.zone)
+							setHUD("AUTO HUNT ▶ " .. (res and res.name or q), "Rolling grass in " .. tostring(curMapNow) .. "...")
+						end
+					end
+				elseif cfg.autoWildFarm and not inB and not isGameMenuOpen() and (os.clock() - State.lastWildStep) >= 1.2 then
 					State.lastWildStep = os.clock()
 					Quest.stepWildGrass()
 				elseif cfg.autoRaid and not inB and (os.clock() - State.lastRaidTick) >= 4.0 then
