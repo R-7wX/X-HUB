@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.5 (Authentic APL X-HUB UI + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
+-- X-HUB — Aniemon v1.2.6 (Authentic APL X-HUB UI + Draggable Logo + Genius AI + Sync-Safe Auto Raid + Auto Unlock Raids + Auto Quest + Auto Minigames + Auto Chests + PC Box)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -2372,7 +2372,7 @@ mk("TextLabel", { Size = UDim2.fromOffset(168, 22), Position = UDim2.fromOffset(
 
 local verBadge = mk("Frame", { Size = UDim2.fromOffset(54, 20), Position = UDim2.fromOffset(196, 14), BackgroundColor3 = THEME.AccentBg, BorderSizePixel = 0 }, header)
 corner(verBadge, 6); stroke(verBadge, THEME.AccentBorder, 1)
-mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v1.2.5", TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center }, verBadge)
+mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v1.2.6", TextColor3 = THEME.Accent, Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center }, verBadge)
 
 local activePill = mk("Frame", { Size = UDim2.fromOffset(76, 22), Position = UDim2.new(1, -124, 0.5, -11), BackgroundColor3 = THEME.AccentBg, BorderSizePixel = 0 }, header)
 corner(activePill, 11); stroke(activePill, THEME.AccentBorder, 1)
@@ -2399,15 +2399,45 @@ local navScroll = mk("Frame", { Size = UDim2.new(1, -16, 1, -46), Position = UDi
 mk("UIListLayout", { Padding = UDim.new(0, 4) }, navScroll)
 mk("TextLabel", { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 1, -28), BackgroundTransparency = 1, Text = "Toggle: RightShift", TextColor3 = THEME.Muted, Font = Enum.Font.Code, TextSize = 10.5 }, sidebar)
 
--- Floating 44x44 Circular X-HUB Logo Toggle Button (Exact APL Style)
+-- Floating 44x44 Draggable X-HUB Logo Toggle Button (Exact APL Style)
 local toggleBtn: TextButton = mk("TextButton", {
 	Name = "MinimizeButton", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0.5, -22, 0, 12),
-	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, BorderSizePixel = 0, Active = true,
 }, toggleGui)
 local pillScale: UIScale = mk("UIScale", { Scale = 1 }, toggleBtn)
 buildXLogo(toggleBtn, 44, UDim2.fromOffset(0, 0))
 trackConn(toggleBtn.MouseEnter:Connect(function() tw(pillScale, 0.12, { Scale = 1.08 }) end))
 trackConn(toggleBtn.MouseLeave:Connect(function() tw(pillScale, 0.12, { Scale = 1 }) end))
+
+local pillDragging, pillDragged = false, false
+local pillDragStart, pillStartPos = Vector2.zero, toggleBtn.Position
+trackConn(toggleBtn.InputBegan:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		pillDragging = true
+		pillDragged = false
+		pillDragStart = Vector2.new(inp.Position.X, inp.Position.Y)
+		pillStartPos = toggleBtn.Position
+	end
+end))
+trackConn(UserInputService.InputChanged:Connect(function(inp)
+	if not pillDragging then return end
+	if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+		local delta = Vector2.new(inp.Position.X, inp.Position.Y) - pillDragStart
+		if delta.Magnitude > 6 then
+			pillDragged = true
+			local cam = workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+			local absX = math.clamp(pillStartPos.X.Scale * vp.X + pillStartPos.X.Offset + delta.X, 4, vp.X - 48)
+			local absY = math.clamp(pillStartPos.Y.Scale * vp.Y + pillStartPos.Y.Offset + delta.Y, 4, vp.Y - 48)
+			toggleBtn.Position = UDim2.fromOffset(math.floor(absX + 0.5), math.floor(absY + 0.5))
+		end
+	end
+end))
+trackConn(UserInputService.InputEnded:Connect(function(inp)
+	if pillDragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+		pillDragging = false
+	end
+end))
 
 local hubVisible = true
 local function setHubVisible(show: boolean)
@@ -2427,7 +2457,9 @@ local function setHubVisible(show: boolean)
 end
 
 trackConn(minBtn.MouseButton1Click:Connect(function() setHubVisible(false) end))
-trackConn(toggleBtn.MouseButton1Click:Connect(function() setHubVisible(true) end))
+trackConn(toggleBtn.MouseButton1Click:Connect(function()
+	if not pillDragged then setHubVisible(true) end
+end))
 trackConn(UserInputService.InputBegan:Connect(function(i, gp)
 	if not gp and i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode == Enum.KeyCode.RightShift then
 		if UserInputService:GetFocusedTextBox() == nil then setHubVisible(not hubVisible) end
@@ -3431,5 +3463,5 @@ if cfg.autoUnlockRaids then
 	task.defer(function() unlockAllRaids(true) end)
 end
 
-toast("X-HUB Aniemon v1.2.5 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.5 loaded — Authentic APL UI + Sync-Safe Raid AI + Drop Toast + Auto Unlock Raids + PC Box!")
+toast("X-HUB Aniemon v1.2.6 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.6 loaded — Authentic APL UI + Draggable Logo + Sync-Safe Raid AI + Drop Toast + Auto Unlock Raids + PC Box!")
