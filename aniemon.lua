@@ -1,4 +1,4 @@
--- X-HUB — Aniemon v1.2.0 (Exact APL X-HUB UI + Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests)
+-- X-HUB — Aniemon v1.2.1 (Exact APL X-HUB UI + Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests + PC Box Anywhere)
 -- PlaceId: 119054758278810 | GameId: 10775161240
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -207,6 +207,7 @@ local Mod = {
 	BattleMenus = reqMod(ClientFolder and ClientFolder:FindFirstChild("BattleMenus")),
 	SkillAnim = reqMod(ClientFolder and ClientFolder:FindFirstChild("SkillAnim")),
 	Save = reqMod(ClientFolder and ClientFolder:FindFirstChild("Save")),
+	BoxPC = reqMod(ClientFolder and ClientFolder:FindFirstChild("BoxPC")),
 	StoreClient = reqMod(ClientFolder and ClientFolder:FindFirstChild("StoreClient")),
 	ObjectiveHUD = reqMod(ClientFolder and ClientFolder:FindFirstChild("ObjectiveHUD")),
 	Overworld = reqMod(ClientFolder and ClientFolder:FindFirstChild("Overworld")),
@@ -2334,7 +2335,7 @@ mk("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14),
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.Border, BorderSizePixel = 0 }, header)
 buildXLogo(header, 30, UDim2.fromOffset(12, 10))
 mk("TextLabel", { Size = UDim2.fromOffset(180, 20), Position = UDim2.fromOffset(50, 7), BackgroundTransparency = 1, Text = "X-HUB", TextColor3 = THEME.Text, Font = Enum.Font.GothamBold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, header)
-mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.0", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
+mk("TextLabel", { Size = UDim2.fromOffset(260, 14), Position = UDim2.fromOffset(50, 27), BackgroundTransparency = 1, Text = "Aniemon · v1.2.1", TextColor3 = THEME.Muted, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
 local minBtn: TextButton = mk("TextButton", {
 	Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -40, 0.5, -13),
@@ -2698,7 +2699,59 @@ kit.button(tRaid, "Check Live Raid Pity", "Fetches your current raid drop pity f
 end)
 
 -- 5. Party & Bag
-kit.section(tParty, "Healing, XP Items & Store")
+kit.section(tParty, "PC Storage Box, Healing & XP Items")
+kit.button(tParty, "Open PC Box (Anywhere)", "Opens the Aniemon PC Storage Box from any map and auto-saves changes", "Open Box", THEME.Cyan, function()
+	local G = Mod.Save and Mod.Save.G
+	if not G or not Mod.BoxPC or type(Mod.BoxPC.open) ~= "function" then
+		toast("PC Box module not available", THEME.Red)
+		return
+	end
+	local pg = LocalPlayer:FindFirstChild("PlayerGui")
+	local aa = pg and pg:FindFirstChild("AventuraAnime")
+	local canvas = aa and aa:FindFirstChild("Canvas")
+	local battleLayer = canvas and canvas:FindFirstChild("Battle")
+	if battleLayer and battleLayer:FindFirstChild("Batalha") then
+		toast("Finish battle before opening PC Box!", THEME.Amber)
+		return
+	end
+	local menuLayer = canvas and canvas:FindFirstChild("Menu")
+	if State.boxOpen or (menuLayer and menuLayer:FindFirstChild("BoxPC")) then
+		toast("PC Box is already open!", THEME.Amber)
+		return
+	end
+	G.box = G.box or {}
+	State.boxOpen = true
+	setHubVisible(false)
+	toast("Opening PC Box...", THEME.Cyan)
+	task.spawn(function()
+		local st = Mod.Overworld and Mod.Overworld.state
+		if st then st.lock = (st.lock or 0) + 1 end
+		pcall(function()
+			if Mod.StoreClient and type(Mod.StoreClient.pcLegends) == "function" then
+				Mod.StoreClient.pcLegends()
+			end
+		end)
+		local okBox, errBox = pcall(Mod.BoxPC.open, G)
+		if st then st.lock = math.max(0, (st.lock or 1) - 1) end
+		State.boxOpen = false
+		if okBox then
+			pcall(function()
+				if Mod.Overworld and type(Mod.Overworld.refreshFollower) == "function" then
+					Mod.Overworld.refreshFollower(true)
+				end
+			end)
+			pcall(function()
+				if Mod.Save and type(Mod.Save.request) == "function" then
+					Mod.Save.request(G)
+				end
+			end)
+			toast("PC Box closed & saved!", THEME.Green)
+		else
+			warn("[X-HUB BoxPC] " .. tostring(errBox))
+			toast("PC Box error: " .. tostring(errBox), THEME.Red)
+		end
+	end)
+end)
 kit.button(tParty, "Instant Full Heal Party", "Restores full HP, PP, and clears status on all party slots", "Heal All", THEME.Green, function()
 	local n = fullHealParty()
 	toast("Healed " .. n .. " Aniemon(s)!", THEME.Green)
@@ -3257,5 +3310,5 @@ end)
 	for _, g in ipairs({ hubGui, toggleGui, toastGui }) do if g then pcall(function() g:Destroy() end) end end
 end
 
-toast("X-HUB Aniemon v1.2.0 Loaded!", THEME.Green)
-print("[X-HUB Aniemon] v1.2.0 loaded — Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests!")
+toast("X-HUB Aniemon v1.2.1 Loaded!", THEME.Green)
+print("[X-HUB Aniemon] v1.2.1 loaded — Genius AI + Auto Raid + Auto Quest + Auto Minigames + Auto Chests + PC Box!")
