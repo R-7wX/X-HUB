@@ -1,11 +1,11 @@
 # X-HUB | Universal Loader
 
-One loader for all 4 supported Roblox games (auto-detected on execute):
+Supported Roblox games (auto-detected on execute):
 
-- **Anime Pixel Legend** (`v3.5.6`)
-- **Aniemon**
-- **Pixel Shinobi**
-- **Anime Pixel Defense**
+- **Anime Pixel Legend** (`v3.5.6`) — Live
+- **Aniemon** (`v1.3.0`) — Live
+- **Anime Pixel Defense** (`v1.4.0`) — Live
+- **Pixel Shinobi** — *In Development (Paused)*
 
 ## Loader
 ```lua
@@ -17,4 +17,4 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/R-7wX/X-HUB/main/load
 - Key Portal: https://getkey.xhub.aytk.space
 - Discord: https://discord.gg/eARPSrDaBb
 
-One **1-HWID** key unlocks all 4 games.
+One **1-HWID** key unlocks all live X-HUB games.

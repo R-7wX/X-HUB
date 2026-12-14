@@ -12,14 +12,28 @@ local GAMES = {
 	[10775161240] = { name = "Aniemon", file = "aniemon.lua" },
 	[119054758278810] = { name = "Aniemon", file = "aniemon.lua" },
 
-	-- Pixel Shinobi
-	[10771447228] = { name = "Pixel Shinobi", file = "shinobi.lua" },
-	[71447550116982] = { name = "Pixel Shinobi", file = "shinobi.lua" },
-
 	-- Anime Pixel Defense
 	[10776693015] = { name = "Anime Pixel Defense", file = "apd.lua" },
 	[119794779241962] = { name = "Anime Pixel Defense", file = "apd.lua" },
 }
+
+local IN_DEV = {
+	[10771447228] = "Pixel Shinobi",
+	[71447550116982] = "Pixel Shinobi",
+}
+
+local devName = IN_DEV[game.GameId] or IN_DEV[game.PlaceId]
+if devName then
+	warn("[X-HUB] " .. devName .. " is currently In Development (paused). Check discord.gg/eARPSrDaBb for updates.")
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", {
+			Title = "X-HUB — In Development",
+			Text = devName .. " is currently paused / in dev.",
+			Duration = 6,
+		})
+	end)
+	return
+end
 
 local entry = GAMES[game.GameId] or GAMES[game.PlaceId]
 if entry then
@@ -27,12 +41,12 @@ if entry then
 	print("[X-HUB] Detected " .. entry.name .. " — loading " .. entry.file .. "...")
 	loadstring(game:HttpGet(url))()
 else
-	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Aniemon, Pixel Shinobi, Anime Pixel Defense. Join discord.gg/eARPSrDaBb"
+	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Aniemon, Anime Pixel Defense. Join discord.gg/eARPSrDaBb"
 	warn("[X-HUB] " .. msg)
 	pcall(function()
 		game:GetService("StarterGui"):SetCore("SendNotification", {
 			Title = "X-HUB — Unsupported Game",
-			Text = "Supported: APL, Aniemon, Pixel Shinobi & APD",
+			Text = "Supported: APL, Aniemon & APD",
 			Duration = 6,
 		})
 	end)
