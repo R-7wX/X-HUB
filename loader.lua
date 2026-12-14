@@ -15,6 +15,10 @@ local GAMES = {
 	-- Anime Pixel Defense
 	[10776693015] = { name = "Anime Pixel Defense", file = "apd.lua" },
 	[119794779241962] = { name = "Anime Pixel Defense", file = "apd.lua" },
+
+	-- Pixel Ranger
+	[9408815683] = { name = "Pixel Ranger", file = "ranger.lua" },
+	[81530008908818] = { name = "Pixel Ranger", file = "ranger.lua" },
 }
 
 local IN_DEV = {
@@ -41,12 +45,12 @@ if entry then
 	print("[X-HUB] Detected " .. entry.name .. " — loading " .. entry.file .. "...")
 	loadstring(game:HttpGet(url))()
 else
-	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Aniemon, Anime Pixel Defense. Join discord.gg/eARPSrDaBb"
+	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Aniemon, Anime Pixel Defense, Pixel Ranger. Join discord.gg/eARPSrDaBb"
 	warn("[X-HUB] " .. msg)
 	pcall(function()
 		game:GetService("StarterGui"):SetCore("SendNotification", {
 			Title = "X-HUB — Unsupported Game",
-			Text = "Supported: APL, Aniemon & APD",
+			Text = "Supported: APL, Aniemon, APD & Pixel Ranger",
 			Duration = 6,
 		})
 	end)

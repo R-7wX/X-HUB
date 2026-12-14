@@ -4,7 +4,8 @@ Supported Roblox games (auto-detected on execute):
 
 - **Anime Pixel Legend** (`v3.5.6`) — Live
 - **Aniemon** (`v1.3.0`) — Live
-- **Anime Pixel Defense** (`v1.4.0`) — Live
+- **Anime Pixel Defense** (`v1.6.2`) — Live
+- **Pixel Ranger** (`v1.0.0`) — Live
 - **Pixel Shinobi** — *In Development (Paused)*
 
 ## Loader
