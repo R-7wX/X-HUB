@@ -21,6 +21,7 @@ local GAMES = {
 	[81530008908818] = { name = "Pixel Ranger", file = "ranger.lua" },
 	[10769112343] = { name = "Pixel Ranger", file = "ranger.lua" },
 	[95858850673316] = { name = "Pixel Ranger", file = "ranger.lua" },
+	[109230961780206] = { name = "Pixel Ranger", file = "ranger.lua" },
 }
 
 local IN_DEV = {
