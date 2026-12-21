@@ -1,7 +1,13 @@
 -- X-HUB Universal Loader (Auto-detects supported Roblox games)
 -- Website: https://xhub.aytk.space | Key Portal: https://getkey.xhub.aytk.space | Discord: https://discord.gg/eARPSrDaBb
 
-local BASE = "https://raw.githubusercontent.com/R-7wX/X-HUB/main/"
+local ref = "main"
+pcall(function()
+	local meta = game:HttpGet("https://api.github.com/repos/R-7wX/X-HUB/commits/main?t=" .. tostring(os.time()))
+	local sha = string.match(meta, '"sha"%s*:%s*"(%x+)"')
+	if sha and #sha >= 7 then ref = sha end
+end)
+local BASE = "https://raw.githubusercontent.com/R-7wX/X-HUB/" .. ref .. "/"
 
 local GAMES = {
 	-- Anime Pixel Legend
