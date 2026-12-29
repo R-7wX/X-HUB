@@ -14,20 +14,9 @@ local GAMES = {
 	[10774764208] = { name = "Anime Pixel Legend", file = "apl.lua" },
 	[127888232241302] = { name = "Anime Pixel Legend", file = "apl.lua" },
 
-	-- Aniemon (AventuraAnime)
-	[10775161240] = { name = "Aniemon", file = "aniemon.lua" },
-	[119054758278810] = { name = "Aniemon", file = "aniemon.lua" },
-
 	-- Anime Pixel Defense
 	[10776693015] = { name = "Anime Pixel Defense", file = "apd.lua" },
 	[119794779241962] = { name = "Anime Pixel Defense", file = "apd.lua" },
-
-	-- Pixel Ranger
-	[9408815683] = { name = "Pixel Ranger", file = "ranger.lua" },
-	[81530008908818] = { name = "Pixel Ranger", file = "ranger.lua" },
-	[10769112343] = { name = "Pixel Ranger", file = "ranger.lua" },
-	[95858850673316] = { name = "Pixel Ranger", file = "ranger.lua" },
-	[109230961780206] = { name = "Pixel Ranger", file = "ranger.lua" },
 
 	-- Roll for Car
 	[10770028830] = { name = "Roll for Car", file = "rfc.lua" },
@@ -35,8 +24,20 @@ local GAMES = {
 }
 
 local IN_DEV = {
+	-- Pixel Shinobi
 	[10771447228] = "Pixel Shinobi",
 	[71447550116982] = "Pixel Shinobi",
+
+	-- Aniemon (AventuraAnime)
+	[10775161240] = "Aniemon",
+	[119054758278810] = "Aniemon",
+
+	-- Pixel Ranger
+	[9408815683] = "Pixel Ranger",
+	[81530008908818] = "Pixel Ranger",
+	[10769112343] = "Pixel Ranger",
+	[95858850673316] = "Pixel Ranger",
+	[109230961780206] = "Pixel Ranger",
 }
 
 local devName = IN_DEV[game.GameId] or IN_DEV[game.PlaceId]
@@ -58,12 +59,12 @@ if entry then
 	print("[X-HUB] Detected " .. entry.name .. " — loading " .. entry.file .. "...")
 	loadstring(game:HttpGet(url))()
 else
-	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Aniemon, Anime Pixel Defense, Pixel Ranger. Join discord.gg/eARPSrDaBb"
+	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Anime Pixel Defense, Roll for Car. Join discord.gg/eARPSrDaBb"
 	warn("[X-HUB] " .. msg)
 	pcall(function()
 		game:GetService("StarterGui"):SetCore("SendNotification", {
 			Title = "X-HUB — Unsupported Game",
-			Text = "Supported: APL, Aniemon, APD & Pixel Ranger",
+			Text = "Supported: APL, APD & Roll for Car",
 			Duration = 6,
 		})
 	end)
