@@ -21,6 +21,10 @@ local GAMES = {
 	-- Roll for Car
 	[10770028830] = { name = "Roll for Car", file = "rfc.lua" },
 	[88061837741961] = { name = "Roll for Car", file = "rfc.lua" },
+
+	-- Pixel Restaurant
+	[10777391998] = { name = "Pixel Restaurant", file = "pr.lua" },
+	[94752936159359] = { name = "Pixel Restaurant", file = "pr.lua" },
 }
 
 local IN_DEV = {
@@ -59,12 +63,12 @@ if entry then
 	print("[X-HUB] Detected " .. entry.name .. " — loading " .. entry.file .. "...")
 	loadstring(game:HttpGet(url))()
 else
-	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Anime Pixel Defense, Roll for Car. Join discord.gg/eARPSrDaBb"
+	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Anime Pixel Defense, Roll for Car, Pixel Restaurant. Join discord.gg/eARPSrDaBb"
 	warn("[X-HUB] " .. msg)
 	pcall(function()
 		game:GetService("StarterGui"):SetCore("SendNotification", {
 			Title = "X-HUB — Unsupported Game",
-			Text = "Supported: APL, APD & Roll for Car",
+			Text = "Supported: APL, APD, RFC & Pixel Restaurant",
 			Duration = 6,
 		})
 	end)
