@@ -1,6 +1,13 @@
 -- X-HUB Universal Loader (Auto-detects supported Roblox games)
 -- Website: https://xhub.aytk.space | Key Portal: https://getkey.xhub.aytk.space | Discord: https://discord.gg/eARPSrDaBb
 
+local G = _G
+if G.__xhub_loader_lock and (os.clock() - (tonumber(G.__xhub_loader_lock) or 0)) < 15 then
+	warn("[X-HUB] Loader already running — skipping duplicate launch.")
+	return
+end
+G.__xhub_loader_lock = os.clock()
+
 local ref = "main"
 pcall(function()
 	local meta = game:HttpGet("https://api.github.com/repos/R-7wX/X-HUB/commits/main?t=" .. tostring(os.time()))
@@ -54,6 +61,7 @@ if devName then
 			Duration = 6,
 		})
 	end)
+	G.__xhub_loader_lock = nil
 	return
 end
 
@@ -61,8 +69,15 @@ local entry = GAMES[game.GameId] or GAMES[game.PlaceId]
 if entry then
 	local url = BASE .. entry.file .. "?v=" .. tostring(os.time())
 	print("[X-HUB] Detected " .. entry.name .. " — loading " .. entry.file .. "...")
-	loadstring(game:HttpGet(url))()
+	local okL, errL = pcall(function()
+		local body = game:HttpGet(url)
+		local fn = loadstring(body)
+		if fn then fn() end
+	end)
+	G.__xhub_loader_lock = nil
+	if not okL then warn("[X-HUB] Failed to load " .. entry.file .. ": " .. tostring(errL)) end
 else
+	G.__xhub_loader_lock = nil
 	local msg = "X-HUB does not support this game yet (PlaceId: " .. tostring(game.PlaceId) .. "). Supported: Anime Pixel Legend, Anime Pixel Defense, Roll for Car, Pixel Restaurant. Join discord.gg/eARPSrDaBb"
 	warn("[X-HUB] " .. msg)
 	pcall(function()
